@@ -85,7 +85,11 @@ class BackendApplicationTests {
         }
         long scenario = scenarios.get(0).get("id").asLong();
         var byNumber = new HashMap<Integer, Long>();
-        api("GET", "/nodes", null, 200).forEach(node -> byNumber.put(node.get("nodeNo").asInt(), node.get("id").asLong()));
+        api("GET", "/nodes", null, 200).forEach(node -> {
+            assertTrue(node.get("latitude").isNumber(), node.toString());
+            assertTrue(node.get("longitude").isNumber(), node.toString());
+            byNumber.put(node.get("nodeNo").asInt(), node.get("id").asLong());
+        });
         assertEquals("MAP_UNAVAILABLE", api("POST", "/road-links/compute", "{}", 503).get("error").asString());
         var request = "{\"scenarioId\":%d,\"alpha\":0.5,\"solver\":\"%s\",\"maxTrips\":4}";
         var unreachable = api("POST", "/runs", request.formatted(scenario, "MILP"), 422);

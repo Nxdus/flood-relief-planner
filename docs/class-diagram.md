@@ -222,8 +222,8 @@ Flyway creates tables only. The paper's case study is the optional sample datase
   - Drone uses straight-line haversine distance from its launch point.
   - Bridges that flood in a given scenario are added by hand as scenario-specific `road_link` rows with
     `accessible = false`.
-- **Coordinates.** Depots come from OSM. Community centroids are placed by clicking on the map, using paper Figure 3 as
-  the reference, because OSM does not name municipal communities.
+- **Coordinates.** The seed uses approximate positions from Figure 4 aligned to OSM landmarks. Users can place
+  new nodes or adjust seeded positions on the map.
 - **Expected deviation.** OSM distances are not the ones the paper used, so routing times will be close to Table 6
   but not exact. Demand checks stay exact.
 - **Frontend.** Use Leaflet + react-leaflet with OSM tiles, and always show "© OpenStreetMap contributors". Do not
@@ -232,4 +232,4 @@ Flyway creates tables only. The paper's case study is the optional sample datase
   OpenStreetMap contributors under ODbL.
 - The paper's Gurobi run for Scenario 5 hit a 10 h limit without proving optimality, so `solver_run.time_limit_s`,
   `status = FEASIBLE` and `best_bound_min` exist; expect OR-Tools to be practical for scenarios 1–4 and heuristic-quality for 5.
-- The seed includes complete community data for scenarios 1–3 and partial data for scenarios 4–5 from Tables 2–3. Coordinates, road distances and the missing community rows must be supplied separately.
+- The seed includes complete community data for scenarios 1–3 and partial data for scenarios 4–5 from Tables 2–3. Road distances and missing community rows must be supplied separately.

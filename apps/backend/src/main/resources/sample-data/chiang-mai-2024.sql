@@ -7,17 +7,23 @@
 -- with both households and water level printed in Tables 2-3.
 -- Check: ceil(households x (1 - evac_mid)) sums to 151 / 1012 / 1361 kits = Table 6 totals.
 -- Missing household counts: Scenario 4 nodes 11-13 and Scenario 5 nodes 11-25.
--- Coordinates and road links must be supplied separately.
+-- Coordinates are approximate, georeferenced from Figure 4 against OpenStreetMap
+-- landmarks (© OpenStreetMap contributors, https://www.openstreetmap.org/copyright).
+-- Road links must be computed from an OSM extract or supplied separately.
 
-INSERT INTO node (node_no, kind, name, capacity_m3) VALUES
-    (0, 'DEPOT', 'Chiang Mai Municipal Stadium', 1000),
-    (1, 'DEPOT', 'Chiang Mai University Convention Center', 1000);
-
-INSERT INTO node (node_no, kind, name)
-SELECT n, 'COMMUNITY', 'Community ' || n
-FROM generate_series(2, 10) AS n;
-
-INSERT INTO node (node_no, kind, name) VALUES (26, 'COMMUNITY', 'Community 26');
+INSERT INTO node (node_no, kind, name, capacity_m3, latitude, longitude) VALUES
+    ( 0, 'DEPOT', 'Chiang Mai Municipal Stadium',            1000, 18.800825, 98.990489),
+    ( 1, 'DEPOT', 'Chiang Mai University Convention Center', 1000, 18.792382, 98.967047),
+    ( 2, 'COMMUNITY', 'Community 2',  NULL, 18.763577, 98.999671),
+    ( 3, 'COMMUNITY', 'Community 3',  NULL, 18.769193, 99.000476),
+    ( 4, 'COMMUNITY', 'Community 4',  NULL, 18.764793, 98.996936),
+    ( 5, 'COMMUNITY', 'Community 5',  NULL, 18.776638, 99.002494),
+    ( 6, 'COMMUNITY', 'Community 6',  NULL, 18.782426, 99.003184),
+    ( 7, 'COMMUNITY', 'Community 7',  NULL, 18.783327, 99.007204),
+    ( 8, 'COMMUNITY', 'Community 8',  NULL, 18.780097, 99.011620),
+    ( 9, 'COMMUNITY', 'Community 9',  NULL, 18.773046, 99.011550),
+    (10, 'COMMUNITY', 'Community 10', NULL, 18.770897, 99.004404),
+    (26, 'COMMUNITY', 'Community 26', NULL, 18.766627, 99.024371);
 
 INSERT INTO transport_mode
     (code, name, kind, capacity_kg, speed_kmh_low, speed_kmh_mid, speed_kmh_high,

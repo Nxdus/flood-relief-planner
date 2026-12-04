@@ -2,3 +2,7 @@
 .idea/
 .vscode/
 .DS_Store
+# Copyrighted reference papers: keep locally, cite by DOI (see docs/references.md)
+docs/*.pdf
+# OSM extract (.pbf) and GraphHopper graph cache: large, downloaded/built locally
+data/osm/

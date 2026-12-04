@@ -1,5 +1,7 @@
 package com.oop.backend;
 
+import com.oop.backend.map.FloodTileFixtures;
+import com.oop.backend.map.FloodTileStore;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,13 +47,18 @@ class BackendApplicationTests {
             String testUrl = url + (url.contains("?") ? "&" : "?") + "currentSchema=" + SCHEMA;
             try {
                 fixtureDirectory = Files.createTempDirectory("flood-api-osm-");
+                // A valley rising 0.2 m per cell either side of a canal at 98.985° E, under the demo districts.
+                int canal = (int) Math.round(0.985 * FloodTileStore.TILE_CELLS);
+                FloodTileFixtures.write(fixtureDirectory.resolve("flood-tiles"), 18, 98,
+                        (row, column) -> 3000 + 2 * Math.abs(column - canal), (row, column) -> column == canal ? 1 : 0);
             } catch (IOException error) {
                 throw new java.io.UncheckedIOException(error);
             }
             TestPropertySourceUtils.addInlinedPropertiesToEnvironment(context,
                     "spring.datasource.url=" + testUrl, "spring.flyway.schemas=" + SCHEMA,
                     "app.osm.pbf-path=" + fixtureDirectory.resolve("streets.osm").toString().replace('\\', '/'),
-                    "app.osm.graph-dir=" + fixtureDirectory.resolve("graph").toString().replace('\\', '/'));
+                    "app.osm.graph-dir=" + fixtureDirectory.resolve("graph").toString().replace('\\', '/'),
+                    "app.flood.tiles-dir=" + fixtureDirectory.resolve("flood-tiles").toString().replace('\\', '/'));
         }
     }
 
@@ -159,6 +166,27 @@ class BackendApplicationTests {
         verifyDemoDataset();
         verifyResponseFormats();
         verifyMapComputation();
+    }
+
+    @Test
+    void recalculatesFloodExtentWhenCommunityDepthsChange() throws Exception {
+        api("POST", "/sample-data/api-demo", "{}", 200);
+        long demoId = api("GET", "/scenarios", null, 200).get(0).get("id").asLong();
+        long customId = api("POST", "/scenarios/" + demoId + "/copy",
+                "{\"name\":\"Custom water level test\"}", 201).get("id").asLong();
+        String path = "/scenarios/" + customId;
+        var before = api("GET", path + "/flood-extent", null, 200);
+        assertEquals("ESTIMATED", before.get("status").asString());
+        var raisedDepths = api("GET", path + "/communities", null, 200).valueStream()
+                .map(district -> java.util.Map.of(
+                        "nodeId", district.get("nodeId").asLong(),
+                        "households", district.get("households").asInt(),
+                        "waterLevelM", district.get("waterLevelM").asDouble() + 0.5))
+                .toList();
+        api("PUT", path + "/communities", json.writeValueAsString(raisedDepths), 200);
+        var after = api("GET", path + "/flood-extent", null, 200);
+        assertEquals(before.get("waterSurfaceM").asDouble() + 0.5, after.get("waterSurfaceM").asDouble(), 1e-9);
+        assertNotEquals(before.get("features"), after.get("features"));
     }
 
     private void verifyDemoDataset() throws Exception {
@@ -365,10 +393,37 @@ class BackendApplicationTests {
         assertEquals(2, api("GET", "/road-links?modeId=" + boat, null, 200).valueStream()
                 .filter(link -> link.get("source").asString().equals("OSM") && !link.get("accessible").asBoolean()).count());
         assertEquals(2, api("POST", "/road-links/compute", "{\"modes\":[\"BOAT\"]}", 200).get("updated").asInt());
+        verifyPlannerRun();
+    }
+
+    private void verifyPlannerRun() throws Exception {
+        long existingScenario = api("GET", "/scenarios", null, 200).get(0).get("id").asLong();
+        int existingNodes = api("GET", "/scenarios/" + existingScenario + "/nodes", null, 200).size();
+        String draft = """
+                {"name":"Planner test","alpha":0.5,"evacuationPercent":0,"points":[
+                    {"kind":"DEPOT","name":"Planner depot","latitude":18.8,"longitude":98.98,"capacityM3":%s},
+                    {"kind":"COMMUNITY","name":"Planner district","latitude":18.8,"longitude":98.99,
+                     "households":2,"waterLevelM":0.3}
+                ]}
+                """;
+        int scenarioCount = api("GET", "/scenarios", null, 200).size();
+        api("POST", "/runs/planner", draft.formatted("0.001"), 422);
+        assertEquals(scenarioCount, api("GET", "/scenarios", null, 200).size());
+        assertEquals(existingNodes, api("GET", "/nodes", null, 200).size());
+
+        var queued = api("POST", "/runs/planner", draft.formatted("100"), 202);
+        long scenarioId = queued.get("scenarioId").asLong();
+        assertEquals(2, api("GET", "/scenarios/" + scenarioId + "/nodes", null, 200).size());
+        assertEquals(existingNodes, api("GET", "/scenarios/" + existingScenario + "/nodes", null, 200).size());
+        assertEquals("OPTIMAL", awaitRun(queued, "OPTIMAL").get("status").asString());
     }
 
     private JsonNode solve(String body, String expectedStatus) throws Exception {
         var queued = api("POST", "/runs", body, 202);
+        return awaitRun(queued, expectedStatus);
+    }
+
+    private JsonNode awaitRun(JsonNode queued, String expectedStatus) throws Exception {
         assertEquals("QUEUED", queued.get("status").asString());
         String endpoint = "/runs/" + queued.get("id").asLong();
         long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();

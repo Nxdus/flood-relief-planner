@@ -3,6 +3,7 @@ package com.oop.backend.api;
 import com.oop.backend.run.RunModels.*;
 import com.oop.backend.run.RunService;
 import com.oop.backend.run.RunStore;
+import com.oop.backend.run.PlannerRunService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
@@ -15,15 +16,23 @@ import java.util.List;
 class RunController {
     private final RunService service;
     private final RunStore runs;
+    private final PlannerRunService planner;
 
-    RunController(RunService service, RunStore runs) {
+    RunController(RunService service, RunStore runs, PlannerRunService planner) {
         this.service = service;
         this.runs = runs;
+        this.planner = planner;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.ACCEPTED)
     Summary create(@RequestBody SolveRequest request) { return service.submit(request); }
+
+    @PostMapping("/planner")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    Summary createFromPlanner(@RequestBody PlannerRunService.Request request) {
+        return planner.createAndRun(request);
+    }
 
     @GetMapping
     List<Summary> list(@RequestParam(required = false) Long scenarioId) { return runs.list(scenarioId); }

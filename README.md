@@ -49,6 +49,7 @@ npm run dev
 | `NEXT_PUBLIC_API_URL`  | Frontend | `http://localhost:8080`                 |
 | `OSM_PBF_PATH`         | Backend  | Unset. Absolute path to an OpenStreetMap extract |
 | `OSM_GRAPH_DIR`        | Backend  | `target/osm-graph` relative to the backend |
+| `FLOOD_TILES_DIR`      | Backend  | `../../data/flood-tiles` relative to the backend. FABDEM terrain tiles for flood maps; build them with [these steps](docs/references.md#terrain-tiles) |
 
 ## Try the backend
 

@@ -76,9 +76,15 @@ type ScenarioCommunity = {
 | Method | Path | Notes |
 | --- | --- | --- |
 | GET | `/api/scenarios/{id}/communities` | affected communities of the scenario |
+| GET | `/api/scenarios/{id}/nodes` | map points assigned to a Planner scenario, or the shared reference nodes for legacy scenarios |
+| GET | `/api/scenarios/{id}/flood-extent` | local GeoJSON footprint connected to rivers, canals or lakes, estimated from community water depths and FABDEM bare-earth terrain tiles covering Thailand. The FeatureCollection includes `status` (`ESTIMATED`; `NO_ANCHORS` when no located community has water above 0 m; `NO_TERRAIN` when no installed tile covers them; or `NO_CONNECTED_FLOOD`), `anchorCount`, `waterSurfaceM` (median of anchor elevations, EGM2008), `supportRadiusM`, and `touchesModelEdge` |
 | PUT | `/api/scenarios/{id}/communities` | replace the whole list: `[{ nodeId, households, waterLevelM }]` |
 | POST | `/api/scenario-communities/import` | `multipart/form-data` CSV `scenarioName,nodeNo,name,latitude,longitude,households,waterLevelM` (template in `docs/data/`); the scenario must exist (error row otherwise); creates missing community nodes; returns `{ created, updated, errors[] }` like road-link import |
 | GET | `/api/scenarios/{id}/demand?alpha=0.5` | demand preview: `[{ nodeId, nodeNo, name, households, kits }]`, `kits = ceil(households × (1 − evacuation))` using the crisp form at `alpha` (paper Eq. 27) |
+
+Each flood extent feature is a `MultiPolygon` with an inclusive `properties.minDepthM` and, for
+the two shallower bands, an exclusive `properties.maxDepthM`. The band minima are 0, 0.5, and
+1 m. Bands with no geometry are omitted.
 
 ## Road network
 
@@ -111,6 +117,19 @@ type ComputeLinksResult = {
 | POST | `/api/road-links/import` | `multipart/form-data` CSV `fromNodeNo,toNodeNo,mode,scenarioName,distanceKm,accessible` (`mode` = mode code; empty `scenarioName` = all scenarios); rows get `source=CSV`; returns `{ "created": n, "updated": n, "errors": [{ "line": n, "message": "…" }] }` |
 
 ## Solving
+
+The Planner creates a scenario and submits its MILP run in one transaction using
+`POST /api/runs/planner`. The body includes `name`, `alpha`, `evacuationPercent`
+and `points` (up to 50). Each point includes `kind`, `name`, `latitude` and
+`longitude`. Depots require `capacityM3`, and districts require `households`
+and `waterLevelM`. At least one depot and one district are required. A located
+launch point enables the configured AIR modes for Planner scenarios.
+
+The backend computes scenario-specific road and water links using the configured
+OpenStreetMap extract. It uses the existing transport modes and relief kit, with
+Chiang Mai sample parameters for an empty catalog. On success it returns the
+queued run with HTTP 202. Validation, routing or run submission errors roll back
+the scenario, points and links.
 
 ```ts
 type SolveRequest = {

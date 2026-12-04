@@ -31,10 +31,15 @@ public class RoadNetworkService {
 
     @Transactional
     public ComputeResult compute(ComputeRequest request) {
+        return compute(request, null);
+    }
+
+    @Transactional
+    public ComputeResult compute(ComputeRequest request, Long scenarioId) {
         store.lockWrites();
         var modes = modes(request.modes());
-        network.prepare();
-        var nodes = store.nodes(null);
+        if (!modes.isEmpty()) network.prepare();
+        var nodes = store.scenarioNodes(scenarioId);
         var located = nodes.stream().filter(Node::located).toList();
         var missing = nodes.stream().filter(node -> !node.located())
                 .map(node -> new MissingCoordinates(node.id(), node.nodeNo())).toList();
@@ -45,7 +50,8 @@ public class RoadNetworkService {
         int skipped = 0;
 
         for (var mode : modes) {
-            var existing = store.links(mode.id(), null).stream().filter(link -> link.scenarioId() == null)
+            var existing = store.links(mode.id(), scenarioId).stream()
+                    .filter(link -> Objects.equals(link.scenarioId(), scenarioId))
                     .collect(Collectors.toMap(link -> new Pair(link.fromNodeId(), link.toNodeId()), link -> link));
             for (var from : located) {
                 for (var to : located) {
@@ -63,9 +69,9 @@ public class RoadNetworkService {
                     if (old == null && leg.isPresent()) {
                         var path = leg.get();
                         store.jdbc().update("""
-                                insert into road_link(from_node_id,to_node_id,mode_id,distance_km,accessible,source,geometry)
-                                values (?,?,?,?,true,'OSM',?)
-                                """, from.id(), to.id(), mode.id(), path.distanceKm(), path.geometry());
+                                insert into road_link(from_node_id,to_node_id,mode_id,scenario_id,distance_km,accessible,source,geometry)
+                                values (?,?,?,?,?,true,'OSM',?)
+                                """, from.id(), to.id(), mode.id(), scenarioId, path.distanceKm(), path.geometry());
                         created++;
                     } else if (old != null) {
                         var path = leg.orElse(new DistanceProvider.Leg(0, null));

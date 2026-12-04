@@ -58,7 +58,15 @@ public class RunService {
 
         domain.lockWrites();
         var scenario = domain.scenario(scenarioId);
-        var modes = selectModes(domain.modes(), request.modes());
+        var availableModes = domain.modes();
+        var requestedModes = request.modes();
+        if (requestedModes == null && domain.count("""
+                select count(*) from scenario_node s join node n on s.node_id=n.id
+                where s.scenario_id=? and n.kind='LAUNCH_POINT' and n.latitude is not null and n.longitude is not null
+                """, scenarioId) > 0) {
+            requestedModes = availableModes.stream().map(TransportMode::code).toList();
+        }
+        var modes = selectModes(availableModes, requestedModes);
         var problem = builder.build(scenario, alpha, modes, maxTrips);
         var summary = runs.enqueue(scenarioId, solver, alpha, modes, problem,
                 solver == SolverKind.MILP ? seconds : null);

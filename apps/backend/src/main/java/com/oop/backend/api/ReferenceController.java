@@ -3,6 +3,7 @@ package com.oop.backend.api;
 import com.oop.backend.data.DomainStore;
 import com.oop.backend.data.ReferenceService;
 import com.oop.backend.domain.Model.*;
+import com.oop.backend.map.FloodExtentService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
@@ -14,10 +15,12 @@ import java.util.List;
 class ReferenceController {
     private final DomainStore store;
     private final ReferenceService service;
+    private final FloodExtentService floodExtent;
 
-    ReferenceController(DomainStore store, ReferenceService service) {
+    ReferenceController(DomainStore store, ReferenceService service, FloodExtentService floodExtent) {
         this.store = store;
         this.service = service;
+        this.floodExtent = floodExtent;
     }
 
     record Location(Double latitude, Double longitude) {}
@@ -88,6 +91,15 @@ class ReferenceController {
 
     @GetMapping("/scenarios/{id}/communities")
     List<ScenarioCommunity> communities(@PathVariable long id) { return service.communities(id); }
+
+    @GetMapping("/scenarios/{id}/nodes")
+    List<Node> scenarioNodes(@PathVariable long id) {
+        store.scenario(id);
+        return store.scenarioNodes(id);
+    }
+
+    @GetMapping("/scenarios/{id}/flood-extent")
+    FloodExtentService.Extent floodExtent(@PathVariable long id) { return floodExtent.estimate(id); }
 
     @PutMapping("/scenarios/{id}/communities")
     List<ScenarioCommunity> replaceCommunities(@PathVariable long id, @RequestBody List<CommunityInput> input) {

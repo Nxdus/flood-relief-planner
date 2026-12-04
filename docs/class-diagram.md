@@ -4,9 +4,9 @@ Model: fuzzy scenario-based multi-depot, multi-trip, multimodal VRP with split d
 (Phutthanawong et al., EASR 2026;53(4)). Objective: minimise total transportation time per scenario.
 Fuzzy parameters (speed, kit weight/volume, evacuation proportion) are triangular numbers stored ascending
 `(low, mid, high)` and are turned into a crisp model for a chosen feasibility degree α (Jiménez method, paper §3).
-Which end is pessimistic depends on the parameter (low speed = slow, high weight = heavy), so only
-`CrispModelBuilder` decides that. Travel time is the reciprocal of speed, so its order flips:
-`time = (d/high, d/mid, d/low)`.
+The paper uses one crisp formula for every constrained parameter: `α·E2 + (1−α)·E1`, with values in ascending order.
+Objective times use EV. Travel time is the reciprocal of speed, so its order flips: `time = (d/high, d/mid, d/low)`.
+Full model: `solver-spec.md`.
 
 ```mermaid
 classDiagram
@@ -192,11 +192,13 @@ Flyway creates tables only. The paper's case study is the optional sample datase
 
 ## Notes
 
+- The full MILP (sets, crisp parameters, constraints, status mapping, greedy baseline) is in `solver-spec.md`.
 - Demand per community = `ceil(households × (1 − evacuationProportion))` kits, using the crisp form of Eq. (27) at α
   (kit weight/volume decide how many fit per trip and per depot).
 - Travel time (min) = `distanceKm / speedKmh × 60 × scenario.responseTimeCoeff`. Using the coefficient this way is
   **an assumption**: the paper takes it from Manopiniwes & Irohara [23] without giving the formula. Check it against the expected results below.
-- Trip limit `|T|` per depot (Eq. 9) is a run input (`maxTrips`); the paper does not state its value. Scenario 5 needs ≥ 47 boat trips.
+- The trip set `|K|` (trips per mode, shared by all depots) is a run input (`maxTrips`). §5.4 uses 18 for Scenario 4;
+  Scenario 5 needs ≥ 47 boat trips.
 - Acceptance checks (paper Table 6, α = 0.5):
   - **Demand.** This is already verified against the Chiang Mai 2024 sample dataset. `ceil(households × (1 − evac_mid))` gives
     151, 1012 and 1361 kits for scenarios 1, 2 and 3. These equal the Table 6 totals (151; 495 + 517; 536 + 825).

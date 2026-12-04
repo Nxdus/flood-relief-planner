@@ -22,7 +22,8 @@ These are not printed in full in the paper. Get them from the authors or digitis
 - Nodes 11–26: households and water levels for scenarios 4–5
 - Community names and centroids (lat/lon)
 - Road network: arcs, distances, one-way and flooded-bridge restrictions per mode
-- Formula for the response-time coefficient and the trip limit |T|
+- Formula for the response-time coefficient
+- The trip set |K| used for each scenario. Only Scenario 4 is given (18, §5.4)
 
 CSV templates for importing them are in `docs/data/`.
 

@@ -118,7 +118,7 @@ type SolveRequest = {
   solver: "MILP" | "GREEDY";
   timeLimitS?: number;                  // default 300; MILP only
   modes?: ModeCode[];                   // default: all modes of kind ROAD or WATER; add an AIR mode (drone) explicitly
-  maxTrips?: number;                    // |T| per depot (Eq. 9); default 50
+  maxTrips?: number;                    // |K|: trip slots per mode, shared by all depots (paper set K); default 50
 };
 type RunSummary = {
   id: number; scenarioId: number; solver: string; alpha: number; timeLimitS: number | null;

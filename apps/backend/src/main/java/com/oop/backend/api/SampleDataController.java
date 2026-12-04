@@ -1,12 +1,13 @@
 package com.oop.backend.api;
 
 import com.oop.backend.data.SampleDataService;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/sample-data")
+@RequestMapping(path = "/api/sample-data", produces = MediaType.APPLICATION_JSON_VALUE)
 class SampleDataController {
     private final SampleDataService service;
 

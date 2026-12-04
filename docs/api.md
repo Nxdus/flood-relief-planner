@@ -11,7 +11,8 @@ Schema: `V2__domain.sql`. Model: `docs/class-diagram.md`. Change this file in th
 - Nothing is hard-coded. Nodes, modes, scenarios and the relief kit are all data. A fresh database is empty; the
   Chiang Mai case study is loaded on demand (see "Sample data").
 - Fuzzy numbers are `{ "low": n, "mid": n, "high": n }` with `low <= mid <= high` (ascending; not "pessimistic/optimistic").
-- Errors (all non-2xx): `{ "status": 400, "error": "VALIDATION_FAILED", "message": "…", "fields": { "alpha": "must be between 0 and 1" } }` (`fields` optional).
+- Requests with an `Accept` header that excludes `application/json` receive an empty `406 Not Acceptable` response.
+- Other errors: `{ "status": 400, "error": "VALIDATION_FAILED", "message": "…", "fields": { "alpha": "must be between 0 and 1" } }` (`fields` optional).
   Used codes: `400 VALIDATION_FAILED`, `404 NOT_FOUND`, `409 CONFLICT`, `422 MODEL_INFEASIBLE`, `503 MAP_UNAVAILABLE`.
 - Lists are plain arrays (small data); no paging in v1.
 

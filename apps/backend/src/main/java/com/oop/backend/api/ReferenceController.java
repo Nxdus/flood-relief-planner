@@ -4,12 +4,13 @@ import com.oop.backend.data.DomainStore;
 import com.oop.backend.data.ReferenceService;
 import com.oop.backend.domain.Model.*;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
-@RequestMapping("/api")
+@RequestMapping(path = "/api", produces = MediaType.APPLICATION_JSON_VALUE)
 class ReferenceController {
     private final DomainStore store;
     private final ReferenceService service;

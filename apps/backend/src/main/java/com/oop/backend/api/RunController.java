@@ -4,13 +4,14 @@ import com.oop.backend.run.RunModels.*;
 import com.oop.backend.run.RunService;
 import com.oop.backend.run.RunStore;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 import tools.jackson.databind.JsonNode;
 
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/runs")
+@RequestMapping(path = "/api/runs", produces = MediaType.APPLICATION_JSON_VALUE)
 class RunController {
     private final RunService service;
     private final RunStore runs;

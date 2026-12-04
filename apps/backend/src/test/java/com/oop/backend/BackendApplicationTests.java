@@ -315,9 +315,14 @@ class BackendApplicationTests {
             var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
                     .timeout(Duration.ofSeconds(10)).header("Accept", "application/xml").GET().build();
             var response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            System.out.printf("XML_RESULT %s | HTTP %d | %s%n", path, response.statusCode(),
-                    response.headers().firstValue("content-type").orElse("(none)"));
+            assertEquals(406, response.statusCode(), path + " should reject XML");
         }
+
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/runs/" + run))
+                .timeout(Duration.ofSeconds(10)).header("Accept", "application/xml, application/json;q=0.8").GET().build();
+        var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        assertTrue(response.headers().firstValue("content-type").orElse("").startsWith("application/json"));
     }
 
     private void verifyMapComputation() throws Exception {

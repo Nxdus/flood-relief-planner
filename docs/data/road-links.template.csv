@@ -1,0 +1,4 @@
+fromNodeNo,toNodeNo,mode,scenarioName,distanceKm,accessible
+0,3,TRUCK,,1.80,true
+3,2,TRUCK,,0.60,true
+17,2,TRUCK,Scenario 5,0.90,false

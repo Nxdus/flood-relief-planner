@@ -48,7 +48,7 @@ type Scenario = {
 | GET | `/api/nodes?kind=DEPOT\|COMMUNITY\|LAUNCH_POINT` | `kind` optional |
 | POST | `/api/nodes` | body = `Node` without `id`; `capacityM3` required iff `kind=DEPOT`; `409` if `nodeNo` exists. A `LAUNCH_POINT` needs coordinates before it can be used in a run |
 | PUT | `/api/nodes/{id}` | full replace |
-| PATCH | `/api/nodes/{id}/location` | body `{ latitude, longitude }`; used when a node is dragged or click-placed on the map. Existing OSM links of this node become stale → frontend offers "Recompute distances" |
+| PATCH | `/api/nodes/{id}/location` | body `{ latitude, longitude }`; used when a node is dragged or click-placed on the map. Existing OSM links of this node become stale and are marked inaccessible until recomputed or edited |
 | DELETE | `/api/nodes/{id}` | `409` if referenced by links, scenarios or trips |
 | GET | `/api/modes` | list `TransportMode` |
 | POST | `/api/modes` | body = `TransportMode` without `id`; `409` if `code` exists |
@@ -134,7 +134,7 @@ type Trip = {
   loadUnits: number; durationMin: number; stops: Stop[];   // route = origin, stops…, origin
   // origin = a depot for ROAD/WATER modes, a launch point for AIR modes
 };
-type RunDetail = RunSummary & { trips: Trip[] };
+type RunDetail = RunSummary & { trips: Trip[]; durationByMode: Record<ModeCode, number> };
 ```
 
 | Method | Path | Notes |
@@ -143,13 +143,13 @@ type RunDetail = RunSummary & { trips: Trip[] };
 | GET | `/api/runs?scenarioId=` | list `RunSummary`, newest first |
 | GET | `/api/runs/{id}` | `RunDetail`; poll every 2 s while `status` is `QUEUED` or `RUNNING` |
 | DELETE | `/api/runs/{id}` | removes run and its trips; cancels if running |
-| GET | `/api/runs/{id}/geojson` | GeoJSON `FeatureCollection` for the map: one `LineString` per trip (joined from `road_link.geometry`, straight segments when null), properties `{ tripId, tripNo, mode, originNodeNo, loadUnits, durationMin }`; plus one `Point` per visited node with `{ nodeNo, name, deliveredUnits }`. Coordinates are `[lon, lat]` (GeoJSON order) |
+| GET | `/api/runs/{id}/geojson` | GeoJSON `FeatureCollection` for the map. Each trip with sufficient shape or coordinate data has a `LineString` (encoded link geometry or straight segments), with `{ tripId, tripNo, mode, originNodeNo, loadUnits, durationMin }`. Each located visited node has a `Point` with `{ nodeNo, name, deliveredUnits }`. Coordinates are `[lon, lat]` (GeoJSON order) |
 
 Rules:
 - `POST /api/runs` returns `422 MODEL_INFEASIBLE` immediately if some community has no accessible mode/path, with `message` naming it.
 - An AIR mode in `modes` needs at least one `LAUNCH_POINT` with coordinates, otherwise `422 MODEL_INFEASIBLE`. Every
   launch point may be used; move or delete launch points to change that.
-- `status` after finish: `OPTIMAL` (proved), `FEASIBLE` (time limit hit, `bestBoundMin` set), `INFEASIBLE`, or `FAILED`.
+- `status` after finish: `OPTIMAL` (proved), `FEASIBLE` (MILP incumbent with a bound or a complete greedy plan), `INFEASIBLE`, or `FAILED`.
 - Only one run executes at a time in v1; extra `POST` calls stay `QUEUED` until the solver is free.
 - A finished run keeps its result even if scenario data is edited later (results are not recomputed).
 
@@ -159,10 +159,10 @@ Fresh databases are empty (Flyway creates tables only). The paper's case study i
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/api/sample-data` | `[{ "id": "chiang-mai-2024", "name": "Chiang Mai 2024 (EASR 2026 case study)", "description": "…" }]` |
+| GET | `/api/sample-data` | Lists the `chiang-mai-2024` case study and the synthetic `api-demo` dataset with `id`, `name`, and `description` |
 | POST | `/api/sample-data/{id}` | body `{ replace?: boolean }`. If any domain data exists: `409` unless `replace=true`, which first deletes all nodes, modes, kit, scenarios, links and runs. Runs in one transaction. Returns `{ nodes, modes, scenarios, scenarioCommunities }` counts |
 
-The script lives in `apps/backend/src/main/resources/sample-data/chiang-mai-2024.sql`. Frontend: show "Load sample data"
+The scripts live in `apps/backend/src/main/resources/sample-data/`. See the [API demo walkthrough](api-demo.md) for a runnable example. Frontend: show "Load sample data"
 in the empty state of the nodes/scenarios pages.
 
 ## Health

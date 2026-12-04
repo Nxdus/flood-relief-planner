@@ -131,6 +131,8 @@ $$EV(\widetilde{TIME}_{ijm}) = \rho \cdot 60\, d_{ijm} \cdot \tfrac14\left(\tfra
 | D5 | Symmetry breaking: trip $k$ of mode $m$ is used only if trip $k-1$ is | faster solving; does not change the optimal objective |
 | D6 | For AIR modes, Eqs. (5)–(7) use the launch points $L$ in place of $I$. Arcs between a launch point and zones use haversine distance (`HaversineProvider`). (4), (9) and (28) stay on depots, so drone kits still count against depot capacity as (28) is written | §5.2 launches drones from a separate point `D` "as close as possible to the affected zones". Users create and move launch points; to launch from a depot, place one at the depot's coordinates |
 
+The MILP uses an equivalent projected load formulation. The directed route and MTZ constraints form a single closed trip. Its load on any inbound arc is the sum of its remaining deliveries, so the trip capacity and delivery bounds imply arc capacity and load balance. Likewise, the first-leg assignment variables are created only for possible depot–community departures. An unassigned community can be assigned to any depot without changing the route.
+
 Values from the paper for $\lvert K\rvert$:
 
 - §5.4 runs Scenario 4 with $\lvert K\rvert = 18$.
@@ -139,15 +141,14 @@ Values from the paper for $\lvert K\rvert$:
 
 ## 6. Pre-checks
 
-These run before the model is built. On failure the run ends `INFEASIBLE` with a `message` that names the node or
-mode, and the solver is not called.
+These run before a run is queued. On failure the API returns `422 MODEL_INFEASIBLE` with a message that names the node or mode where applicable.
 
 - Every $j \in J$ has some mode $m$ with $b_{jm} = 1$ and an arc path from a depot to $j$ and back.
 - Every chosen mode carries at least one kit: $\lfloor Vcapacity_m / w_\alpha \rfloor \ge 1$.
 - A chosen AIR mode needs at least one launch point with coordinates.
 - Depot capacity (28) holds: $v_\alpha \sum_j demand_j \le \min_i Scapacity_i$.
-- For each mode, zones that only that mode can serve need $\sum_j \lceil demand_j / U_m \rceil \le \lvert K\rvert$
-  trips, where $U_m = \lfloor Vcapacity_m / w_\alpha \rfloor$. Otherwise suggest a larger `maxTrips`.
+- For each mode, zones that only that mode can serve require at least $\lceil\sum_j demand_j / U_m\rceil$ trips, where $U_m = \lfloor Vcapacity_m / w_\alpha \rfloor$. The bound allows shared trips, so several zones can use the same slot. If the bound exceeds $\lvert K\rvert$, suggest a larger `maxTrips`.
+- A listed affected zone with zero kits makes Eqs. (8), (12) and (14) jointly infeasible. Remove unaffected zones from the scenario.
 
 ## 7. `MilpRoutingSolver` (OR-Tools)
 

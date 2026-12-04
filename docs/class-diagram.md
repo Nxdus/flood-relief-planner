@@ -204,7 +204,7 @@ Flyway creates tables only. The paper's case study is the optional sample datase
 - The trip set `|K|` (trips per mode, shared by all depots) is a run input (`maxTrips`). §5.4 uses 18 for Scenario 4;
   Scenario 5 needs ≥ 47 boat trips.
 - Acceptance checks (paper Table 6, α = 0.5):
-  - **Demand.** This is already verified against the Chiang Mai 2024 sample dataset. `ceil(households × (1 − evac_mid))` gives
+  - **Demand.** At α = 0.5, `ceil(households × (1 − EV(evacuation)))` gives
     151, 1012 and 1361 kits for scenarios 1, 2 and 3. These equal the Table 6 totals (151; 495 + 517; 536 + 825).
   - **Routing time.** Scenario 1: route `0-3-2-0`, **37.87 min**. Scenario 2: **53.11 min**. Scenario 3:
     **69.55 min**. This check needs road distances, which are not yet available (see `references.md`).
@@ -232,4 +232,4 @@ Flyway creates tables only. The paper's case study is the optional sample datase
   OpenStreetMap contributors under ODbL.
 - The paper's Gurobi run for Scenario 5 hit a 10 h limit without proving optimality, so `solver_run.time_limit_s`,
   `status = FEASIBLE` and `best_bound_min` exist; expect OR-Tools to be practical for scenarios 1–4 and heuristic-quality for 5.
-- Community data (Tables 2–3) and road distances are abbreviated in the PDF and are not seeded; they must be entered or digitised.
+- The seed includes community data from Tables 2–3 for scenarios 1–3. Coordinates, road distances and the remaining community data for scenarios 4–5 must be entered or digitised.

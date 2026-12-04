@@ -10,7 +10,7 @@ Monorepo: Next.js frontend + Spring Boot backend + PostgreSQL.
 
 ## Getting started
 
-Requires Docker, JDK 25, Node.js 24+.
+Requires Docker, JDK 25 or newer, and Node.js 24+.
 
 ```bash
 cp .env.example .env
@@ -21,6 +21,14 @@ docker compose up -d
 # Backend  → http://localhost:8080/actuator/health
 cd apps/backend
 ./mvnw spring-boot:run
+```
+
+On Windows, point `JAVA_HOME` at the JDK installation directory before running Maven. These PowerShell commands use an OpenJDK 27 installation under `.jdks`. Run them from `apps/backend`.
+
+```powershell
+$env:JAVA_HOME = "$env:USERPROFILE\.jdks\openjdk-27"
+.\mvnw.cmd -v
+.\mvnw.cmd spring-boot:run
 ```
 
 ```bash
@@ -35,7 +43,24 @@ npm run dev
 
 | Variable               | Used by  | Default                                 |
 | ---------------------- | -------- | --------------------------------------- |
-| `POSTGRES_*`           | Database | see `.env.example`                      |
-| `DB_URL`, `DB_USER`, `DB_PASSWORD` | Backend | `jdbc:postgresql://localhost:5432/oop` |
+| `POSTGRES_*`           | Database and backend | See `.env.example` |
+| `DB_URL`, `DB_USER`, `DB_PASSWORD` | Backend overrides | Uses the Compose port, database name and credentials from `.env` |
 | `CORS_ALLOWED_ORIGINS` | Backend  | `http://localhost:3000`                 |
 | `NEXT_PUBLIC_API_URL`  | Frontend | `http://localhost:8080`                 |
+| `OSM_PBF_PATH`         | Backend  | Unset. Absolute path to an OpenStreetMap extract |
+| `OSM_GRAPH_DIR`        | Backend  | `target/osm-graph` relative to the backend |
+
+## Try the backend
+
+Use the [API demo walkthrough](docs/api-demo.md) to test with mock data. It includes coordinates and links so both solvers can run immediately.
+
+### Try the Chiang Mai case study
+
+1. Load the Chiang Mai case study with `POST /api/sample-data/chiang-mai-2024` and an empty JSON object.
+2. Check the seeded demand with `GET /api/scenarios/{id}/demand?alpha=0.5`. Scenarios 1–3 total 151, 1012 and 1361 kits.
+3. Add directed road links by CSV or API. To compute them from the local OSM extract, set node coordinates and call `POST /api/road-links/compute`.
+4. Submit a `GREEDY` or `MILP` run with `POST /api/runs`. Poll `/api/runs/{id}` and fetch `/api/runs/{id}/geojson` for the map.
+
+See the [API contract](docs/api.md), [solver specification](docs/solver-spec.md) and [paper reference](docs/references.md). The seed includes community data for scenarios 1–3. Reproducing the paper's travel times also requires the original routes and distances. OSM-derived paths use road data provided by [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+
+Run the backend tests with `./mvnw test` from `apps/backend` (`.\mvnw.cmd test` in PowerShell). The API integration test uses the configured PostgreSQL server and creates its own temporary schema. The test database user needs permission to create schemas.

@@ -56,6 +56,16 @@
 		</dependency>
 		<!-- MILP solver (MPSolver + bundled SCIP/CBC); native libs for Windows/Linux/macOS included -->
 		<dependency>
+			<groupId>com.graphhopper</groupId>
+			<artifactId>graphhopper-core</artifactId>
+			<version>11.0</version>
+		</dependency>
+		<dependency>
+			<groupId>org.apache.commons</groupId>
+			<artifactId>commons-csv</artifactId>
+			<version>1.14.1</version>
+		</dependency>
+		<dependency>
 			<groupId>com.google.ortools</groupId>
 			<artifactId>ortools-java</artifactId>
 			<version>9.15.6755</version>

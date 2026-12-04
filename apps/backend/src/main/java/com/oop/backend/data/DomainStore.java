@@ -58,6 +58,16 @@ public class DomainStore {
                 .filter(node -> kind == null || node.kind() == kind).toList();
     }
 
+    public List<Node> scenarioNodes(Long scenarioId) {
+        return jdbc.query("""
+                select n.* from node n where
+                    exists (select 1 from scenario_node s where s.node_id=n.id and s.scenario_id=?)
+                    or (not exists (select 1 from scenario_node s where s.scenario_id=?)
+                        and not exists (select 1 from scenario_node s where s.node_id=n.id))
+                order by n.node_no
+                """, NODE, scenarioId, scenarioId);
+    }
+
     public Node node(long id) {
         return nodes.findById(id).map(NodeEntity::toDomain).orElseThrow(() -> ApiError.missing("Node " + id));
     }

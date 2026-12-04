@@ -32,3 +32,5 @@ app:
   osm:
     pbf-path: ${OSM_PBF_PATH:}
     graph-dir: ${OSM_GRAPH_DIR:target/osm-graph}
+  flood:
+    tiles-dir: ${FLOOD_TILES_DIR:../../data/flood-tiles}

@@ -24,8 +24,9 @@ public class CrispModelBuilder {
         var communities = store.communities(scenario.id());
         var zones = communities.stream()
                 .map(c -> new Zone(c.node(), scenario.demandOf(c.households(), alpha))).toList();
-        var depots = store.nodes(NodeKind.DEPOT);
-        var launches = store.nodes(NodeKind.LAUNCH_POINT).stream().filter(Node::located).toList();
+        var nodes = store.scenarioNodes(scenario.id());
+        var depots = nodes.stream().filter(node -> node.kind() == NodeKind.DEPOT).toList();
+        var launches = nodes.stream().filter(node -> node.kind() == NodeKind.LAUNCH_POINT && node.located()).toList();
         var kit = store.kit();
         var weight = kit.weightKg().crispDecimal(alpha);
         var volume = kit.volumeM3().crispDecimal(alpha);

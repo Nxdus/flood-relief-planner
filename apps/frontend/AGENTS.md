@@ -15,3 +15,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## UI components
+
+- Use the repository's `shadcn` skill for frontend UI work. Run the shadcn CLI from `apps/frontend` so it reads the local `components.json`.
+- Use shadcn/ui as the primary component system. Reuse and compose components from `@/components/ui` first. Add missing shadcn components with `npx shadcn@latest add <component>` before building custom equivalents.
+- Follow the existing `base-nova` preset, semantic theme tokens, and Lucide icons. Use Leaflet for the map and shadcn/ui for the surrounding controls, tables, and feedback.

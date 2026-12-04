@@ -71,6 +71,9 @@ public class ReferenceService {
 
     public void deleteNode(long id) {
         store.lockWrites();
+        if (store.count("select count(*) from scenario_node where node_id=?", id) > 0) {
+            throw ApiError.conflict("A Planner scenario uses this node");
+        }
         store.delete("Node", "delete from node where id=?", id);
     }
 
@@ -165,6 +168,9 @@ public class ReferenceService {
                 original.p1StageMinM(), original.p1StageMaxM(), original.responseTimeCoeff(),
                 original.evacuationProportion()));
         store.jdbc().update("""
+                insert into scenario_node select ?,node_id from scenario_node where scenario_id=?
+                """, copy.id(), id);
+        store.jdbc().update("""
                 insert into scenario_community select ?,node_id,households,water_level_m
                 from scenario_community where scenario_id=?
                 """, copy.id(), id);
@@ -179,7 +185,12 @@ public class ReferenceService {
 
     public void deleteScenario(long id) {
         store.lockWrites();
+        var privateNodes = store.jdbc().queryForList("""
+                select node_id from scenario_node where scenario_id=?
+                and node_id not in (select node_id from scenario_node where scenario_id<>?)
+                """, Long.class, id, id);
         store.delete("Scenario", "delete from scenario where id=?", id);
+        for (long nodeId : privateNodes) deleteNode(nodeId);
     }
 
     @Transactional(readOnly = true)

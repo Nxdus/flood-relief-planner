@@ -6,3 +6,5 @@
 docs/*.pdf
 # OSM extract (.pbf) and GraphHopper graph cache: large, downloaded/built locally
 data/osm/
+# FABDEM flood terrain tiles (CC BY-NC-SA 4.0): built locally by scripts/prepare-thailand-flood-tiles.py
+data/flood-tiles/

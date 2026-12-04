@@ -17,7 +17,7 @@ public class SampleDataService {
 
     private static final Dataset CHIANG_MAI = new Dataset("chiang-mai-2024",
             "Chiang Mai 2024 (EASR 2026 case study)",
-            "Depots, transport modes, relief kit and five scenarios. Community data is included for scenarios 1–3.");
+            "Depots, transport modes, relief kit and five scenarios. Community data is complete for scenarios 1–3 and partial for scenarios 4–5.");
     private static final List<Dataset> DATASETS = List.of(CHIANG_MAI, new Dataset("api-demo", "API testing demo",
             "Synthetic routing data with coordinates, precomputed links, split deliveries and a blocked crossing."));
 

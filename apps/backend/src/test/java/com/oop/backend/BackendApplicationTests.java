@@ -72,8 +72,8 @@ class BackendApplicationTests {
         assertEquals("UP", request("GET", "/actuator/health", null, 200).get("status").asString());
         assertEquals(0, api("GET", "/nodes", null, 200).size());
         var loaded = api("POST", "/sample-data/chiang-mai-2024", "{}", 200);
-        assertEquals(11, loaded.get("nodes").asInt());
-        assertEquals(16, loaded.get("scenarioCommunities").asInt());
+        assertEquals(12, loaded.get("nodes").asInt());
+        assertEquals(35, loaded.get("scenarioCommunities").asInt());
         api("POST", "/sample-data/chiang-mai-2024", "{}", 409);
         var scenarios = api("GET", "/scenarios", null, 200);
         int[] expected = {151, 1012, 1361};
@@ -261,25 +261,28 @@ class BackendApplicationTests {
     }
 
     @Test
-    void runsEveryChiangMaiScenarioAsLoadedAndWithTestLinks() throws Exception {
+    void checksAllChiangMaiScenariosAndSolvesCompleteOnesWithTestLinks() throws Exception {
         api("POST", "/sample-data/chiang-mai-2024", "{}", 200);
         var scenarios = api("GET", "/scenarios", null, 200);
-        int[] expected = {151, 1012, 1361, 0, 0};
+        int[] expected = {151, 1012, 1361, 1726, 2339};
+        int[] communityCounts = {2, 5, 9, 9, 10};
         String request = "{\"scenarioId\":%d,\"solver\":\"%s\",\"alpha\":0.5,\"maxTrips\":10,\"timeLimitS\":10}";
         String[] solvers = {"GREEDY", "MILP"};
         for (int index = 0; index < expected.length; index++) {
             long id = scenarios.get(index).get("id").asLong();
             var demand = api("GET", "/scenarios/" + id + "/demand", null, 200);
+            assertEquals(communityCounts[index], demand.size());
             assertEquals(expected[index], demand.valueStream().mapToInt(row -> row.get("kits").asInt()).sum());
             for (String solver : solvers) {
-                if (index < 3) {
-                    api("POST", "/runs", request.formatted(id, solver), 422);
-                } else {
-                    var result = solve(request.formatted(id, solver), solver.equals("MILP") ? "OPTIMAL" : "FEASIBLE");
-                    assertEquals(0, result.get("totalTrips").asInt());
-                }
+                api("POST", "/runs", request.formatted(id, solver), 422);
             }
         }
+
+        long scenarioFive = scenarios.get(4).get("id").asLong();
+        var community26 = api("GET", "/scenarios/" + scenarioFive + "/communities", null, 200).valueStream()
+                .filter(row -> row.get("nodeNo").asInt() == 26).findFirst().orElseThrow();
+        assertEquals(46, community26.get("households").asInt());
+        assertEquals(0.88, community26.get("waterLevelM").asDouble());
 
         var csv = new StringBuilder("fromNodeNo,toNodeNo,mode,scenarioName,distanceKm,accessible\n");
         for (int node = 2; node <= 10; node++) {
@@ -301,8 +304,7 @@ class BackendApplicationTests {
             assertEquals(2, runs.size());
             assertEquals("MILP", runs.get(0).get("solver").asString());
         }
-        assertEquals(10, api("GET", "/runs", null, 200).size());
-        System.out.println("SCENARIO_RESULT Chiang Mai 4 and 5 | no seeded communities | both solvers returned zero trips");
+        assertEquals(6, api("GET", "/runs", null, 200).size());
     }
 
     private void verifyResponseFormats() throws Exception {

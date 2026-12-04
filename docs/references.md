@@ -12,7 +12,7 @@ Download the PDF to `docs/14-812-25.pdf` for local reading. It is git-ignored, s
 
 | Paper | Where |
 | --- | --- |
-| Table 4 depots, Table 5 modes / kit / scenarios, Tables 2–3 (nodes 2–10, scenarios 1–3) | sample dataset `apps/backend/src/main/resources/sample-data/chiang-mai-2024.sql` (optional, loaded via API) |
+| Table 4 depots, Table 5 modes / kit / scenarios, Tables 2–3 (all rows with both households and water level) | sample dataset `apps/backend/src/main/resources/sample-data/chiang-mai-2024.sql` (optional, loaded via API) |
 | Table 6 results (α = 0.5) | acceptance checks in `class-diagram.md` |
 
 ## Data the user provides
@@ -25,7 +25,7 @@ needed only to re-run Scenarios 4–5 and compare the results with the paper.
 | Community and launch point locations (lat/lon) | Click to place on the map (`PATCH /api/nodes/{id}/location`), using paper Figure 3 (communities) and Figures 7–8 (drone point `D`) as reference. OSM does not name municipal communities |
 | Road distances and one-way rules | Computed from OSM by `POST /api/road-links/compute` once nodes have coordinates |
 | Flooded bridges per scenario | Added by hand as scenario-specific road links with `accessible = false`. OSM does not know flood extent |
-| Households and water levels per community (nodes 11–26, Scenarios 4–5) | Entered on the scenario page or imported as CSV. Not in OSM. Sources: municipal records, CENDIM flood hazard map [16], or the authors |
+| Households for Scenario 4 nodes 11–13 and Scenario 5 nodes 11–25 | Entered on the scenario page or imported as CSV. Figure 3 gives water levels for those nodes. Household counts require the authors' dataset or population records matched to each scenario's flood extent |
 | Trip set \|K\| | Run input `maxTrips` (default 50). The paper gives only Scenario 4 (18, §5.4) |
 
 Decided without paper data: the response-time coefficient multiplies travel time, because the paper gives no formula.

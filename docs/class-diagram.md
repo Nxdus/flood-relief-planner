@@ -232,4 +232,4 @@ Flyway creates tables only. The paper's case study is the optional sample datase
   OpenStreetMap contributors under ODbL.
 - The paper's Gurobi run for Scenario 5 hit a 10 h limit without proving optimality, so `solver_run.time_limit_s`,
   `status = FEASIBLE` and `best_bound_min` exist; expect OR-Tools to be practical for scenarios 1–4 and heuristic-quality for 5.
-- The seed includes community data from Tables 2–3 for scenarios 1–3. Coordinates, road distances and the remaining community data for scenarios 4–5 must be entered or digitised.
+- The seed includes complete community data for scenarios 1–3 and partial data for scenarios 4–5 from Tables 2–3. Coordinates, road distances and the missing community rows must be supplied separately.

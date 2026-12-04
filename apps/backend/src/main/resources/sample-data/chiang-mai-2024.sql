@@ -3,10 +3,11 @@
 -- POST /api/sample-data/chiang-mai-2024, inside one transaction, into an empty domain
 -- (the endpoint clears or refuses first). Everything here can be edited or deleted afterwards.
 --
--- Included: depots (Table 4), modes / kit / scenarios (Table 5), communities 2-10 for scenarios 1-3
--- (Tables 2-3; these three scenarios are complete).
+-- Included: depots (Table 4), modes / kit / scenarios (Table 5), and every community row
+-- with both households and water level printed in Tables 2-3.
 -- Check: ceil(households x (1 - evac_mid)) sums to 151 / 1012 / 1361 kits = Table 6 totals.
--- NOT included (truncated in the paper): nodes 11-26, scenario 4-5 community data, coordinates, road links.
+-- Missing household counts: Scenario 4 nodes 11-13 and Scenario 5 nodes 11-25.
+-- Coordinates and road links must be supplied separately.
 
 INSERT INTO node (node_no, kind, name, capacity_m3) VALUES
     (0, 'DEPOT', 'Chiang Mai Municipal Stadium', 1000),
@@ -15,6 +16,8 @@ INSERT INTO node (node_no, kind, name, capacity_m3) VALUES
 INSERT INTO node (node_no, kind, name)
 SELECT n, 'COMMUNITY', 'Community ' || n
 FROM generate_series(2, 10) AS n;
+
+INSERT INTO node (node_no, kind, name) VALUES (26, 'COMMUNITY', 'Community 26');
 
 INSERT INTO transport_mode
     (code, name, kind, capacity_kg, speed_kmh_low, speed_kmh_mid, speed_kmh_high,
@@ -59,7 +62,28 @@ FROM (VALUES
     ('Scenario 3', 7,  44, 0.35),
     ('Scenario 3', 8,  10, 0.35),
     ('Scenario 3', 9,  31, 0.46),
-    ('Scenario 3', 10, 335, 0.41)
+    ('Scenario 3', 10, 335, 0.41),
+
+    ('Scenario 4', 2,  16, 0.71),
+    ('Scenario 4', 3, 572, 0.66),
+    ('Scenario 4', 4,  13, 0.71),
+    ('Scenario 4', 5, 477, 0.62),
+    ('Scenario 4', 6, 152, 0.52),
+    ('Scenario 4', 7, 119, 0.45),
+    ('Scenario 4', 8, 373, 0.44),
+    ('Scenario 4', 9,  63, 0.59),
+    ('Scenario 4', 10, 335, 0.52),
+
+    ('Scenario 5', 2,  16, 0.86),
+    ('Scenario 5', 3, 572, 0.81),
+    ('Scenario 5', 4,  13, 0.86),
+    ('Scenario 5', 5, 477, 0.76),
+    ('Scenario 5', 6, 152, 0.64),
+    ('Scenario 5', 7, 119, 0.55),
+    ('Scenario 5', 8, 429, 0.54),
+    ('Scenario 5', 9, 574, 0.72),
+    ('Scenario 5', 10, 385, 0.64),
+    ('Scenario 5', 26,  46, 0.88)
 ) AS v (scenario_name, node_no, households, water_level_m)
 JOIN scenario s ON s.name = v.scenario_name
 JOIN node nd ON nd.node_no = v.node_no;

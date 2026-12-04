@@ -61,6 +61,6 @@ Use the [API demo walkthrough](docs/api-demo.md) to test with mock data. It incl
 3. Add directed road links by CSV or API. To compute them from the local OSM extract, set node coordinates and call `POST /api/road-links/compute`.
 4. Submit a `GREEDY` or `MILP` run with `POST /api/runs`. Poll `/api/runs/{id}` and fetch `/api/runs/{id}/geojson` for the map.
 
-See the [API contract](docs/api.md), [solver specification](docs/solver-spec.md) and [paper reference](docs/references.md). The seed includes community data for scenarios 1–3. Reproducing the paper's travel times also requires the original routes and distances. OSM-derived paths use road data provided by [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+See the [API contract](docs/api.md), [solver specification](docs/solver-spec.md) and [paper reference](docs/references.md). The seed includes complete community data for scenarios 1–3 and partial data for scenarios 4–5. Reproducing the paper's travel times also requires the original routes and distances. OSM-derived paths use road data provided by [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
 Run the backend tests with `./mvnw test` from `apps/backend` (`.\mvnw.cmd test` in PowerShell). The API integration test uses the configured PostgreSQL server and creates its own temporary schema. The test database user needs permission to create schemas.

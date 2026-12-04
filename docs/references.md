@@ -15,17 +15,22 @@ Download the PDF to `docs/14-812-25.pdf` for local reading. It is git-ignored, s
 | Table 4 depots, Table 5 modes / kit / scenarios, Tables 2–3 (nodes 2–10, scenarios 1–3) | sample dataset `apps/backend/src/main/resources/sample-data/chiang-mai-2024.sql` (optional, loaded via API) |
 | Table 6 results (α = 0.5) | acceptance checks in `class-diagram.md` |
 
-## Data still missing
+## Data the user provides
 
-These are not printed in full in the paper. Get them from the authors or digitise them from Figures 3–4:
+Nothing below blocks development, because no data is hard-coded. The paper prints this data only in part, so it is
+needed only to re-run Scenarios 4–5 and compare the results with the paper.
 
-- Nodes 11–26: households and water levels for scenarios 4–5
-- Community names and centroids (lat/lon)
-- Road network: arcs, distances, one-way and flooded-bridge restrictions per mode
-- Formula for the response-time coefficient
-- The trip set |K| used for each scenario. Only Scenario 4 is given (18, §5.4)
+| Data | How it gets into the system |
+| --- | --- |
+| Community and launch point locations (lat/lon) | Click to place on the map (`PATCH /api/nodes/{id}/location`), using paper Figure 3 (communities) and Figures 7–8 (drone point `D`) as reference. OSM does not name municipal communities |
+| Road distances and one-way rules | Computed from OSM by `POST /api/road-links/compute` once nodes have coordinates |
+| Flooded bridges per scenario | Added by hand as scenario-specific road links with `accessible = false`. OSM does not know flood extent |
+| Households and water levels per community (nodes 11–26, Scenarios 4–5) | Entered on the scenario page or imported as CSV. Not in OSM. Sources: municipal records, CENDIM flood hazard map [16], or the authors |
+| Trip set \|K\| | Run input `maxTrips` (default 50). The paper gives only Scenario 4 (18, §5.4) |
 
-CSV templates for importing them are in `docs/data/`.
+Decided without paper data: the response-time coefficient multiplies travel time, because the paper gives no formula.
+
+CSV templates for importing are in `docs/data/`.
 
 ## Map data
 
@@ -33,4 +38,4 @@ Coordinates, road distances and one-way rules come from OpenStreetMap. See "Map 
 
 - Road data: © OpenStreetMap contributors, available under the Open Database License (ODbL), https://www.openstreetmap.org/copyright
 - Extract: Geofabrik, Thailand → `northern-zone-latest.osm.pbf`. Save it to `data/osm/`, which is git-ignored.
-- Household counts and water levels are not in OSM. They still come from the paper or the authors.
+- Household counts and water levels are not in OSM. Users enter them (see the table above).

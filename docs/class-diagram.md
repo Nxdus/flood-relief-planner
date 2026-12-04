@@ -34,6 +34,8 @@ classDiagram
         -double capacityM3
     }
     class Community
+    class LaunchPoint
+    Node <|-- LaunchPoint
     Node <|-- Depot
     Node <|-- Community
 
@@ -164,7 +166,7 @@ classDiagram
     }
     SolverRun "*" --> "1" Scenario
     SolverRun "1" *-- "*" Trip
-    Trip "*" --> "1" Depot
+    Trip "*" --> "1" Node : origin (Depot or LaunchPoint)
     Trip "*" --> "1" TransportMode
     Trip "1" *-- "*" TripStop
     TripStop "*" --> "1" Node
@@ -174,7 +176,7 @@ classDiagram
 
 | Concept | Where |
 | --- | --- |
-| Inheritance / abstraction | `Node` → `Depot`, `Community` (JPA single-table, discriminator `kind`) |
+| Inheritance / abstraction | `Node` → `Depot`, `Community`, `LaunchPoint` (JPA single-table, discriminator `kind`) |
 | Polymorphism / Strategy | `RoutingSolver` has two implementations, `MilpRoutingSolver` and `GreedyRoutingSolver` (a baseline to compare against). `DistanceProvider` has one implementation per mode: OSM road, OSM boat, and haversine for drone |
 | Value object / encapsulation | `FuzzyTriangular` (immutable, owns EV/EI/α-cut logic), `TransportMode.canServe()` |
 | Composition | `SolverRun` → `Trip` → `TripStop`; entities embed `FuzzyTriangular` |
@@ -195,8 +197,10 @@ Flyway creates tables only. The paper's case study is the optional sample datase
 - The full MILP (sets, crisp parameters, constraints, status mapping, greedy baseline) is in `solver-spec.md`.
 - Demand per community = `ceil(households × (1 − evacuationProportion))` kits, using the crisp form of Eq. (27) at α
   (kit weight/volume decide how many fit per trip and per depot).
-- Travel time (min) = `distanceKm / speedKmh × 60 × scenario.responseTimeCoeff`. Using the coefficient this way is
-  **an assumption**: the paper takes it from Manopiniwes & Irohara [23] without giving the formula. Check it against the expected results below.
+- Travel time (min) = `distanceKm / speedKmh × 60 × scenario.responseTimeCoeff`. **Team decision**: the paper takes the
+  coefficient from Manopiniwes & Irohara [23] without giving the formula, so it is applied as a multiplier.
+- Drone launch points are `LaunchPoint` nodes the user manages (paper §5.2 point `D`). AIR trips start and end there;
+  ROAD/WATER trips start and end at a depot. No login or authentication.
 - The trip set `|K|` (trips per mode, shared by all depots) is a run input (`maxTrips`). §5.4 uses 18 for Scenario 4;
   Scenario 5 needs ≥ 47 boat trips.
 - Acceptance checks (paper Table 6, α = 0.5):

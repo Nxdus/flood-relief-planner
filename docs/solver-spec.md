@@ -24,6 +24,7 @@ POST /api/runs ─► RunService (async) ─► CrispModelBuilder.build(scenario
 | Paper | Meaning | Source in this repo |
 | --- | --- | --- |
 | $I$ | depots, $i \in \{0,1\}$ | `node.kind = DEPOT` |
+| $L$ | drone launch points (§5.2 point `D`; not an index in Eqs. 1–30, see D6) | `node.kind = LAUNCH_POINT` |
 | $J$ | affected zones (communities), $j \in \{2..26\}$ | `scenario_community` rows of the scenario |
 | $N = I \cup J$ | all nodes | communities outside the scenario are not in the model |
 | $M$ | transportation modes | `solver_run.modes` |
@@ -55,7 +56,8 @@ POST /api/runs ─► RunService (async) ─► CrispModelBuilder.build(scenario
 | $delivered_{jmk}$ | ≥ 0 (24) | kits delivered to $j$ by mode $m$ on trip $k$ |
 | $u_{jmk}$ | integer (25) | MTZ sequence |
 
-A trip is the pair $(m, k)$. Its depot is not an index; Eqs. (5)–(7) choose it.
+A trip is the pair $(m, k)$. Its origin is not an index; Eqs. (5)–(7) choose it (a depot, or a launch point for AIR
+modes, see D6).
 
 ## 3. Crisp model (paper Eqs. 26–30 plus 2–12, 14, 18–25)
 
@@ -115,8 +117,8 @@ $$EV(\widetilde{TIME}_{ijm}) = \rho \cdot 60\, d_{ijm} \cdot \tfrac14\left(\tfra
 
 - The fuzzy order flips: the slowest speed gives the longest time. $EV$ is symmetric, so the flip does not change the
   objective.
-- $\rho$ is `scenario.response_time_coeff`. Applying it as a multiplier is an **assumption**; the paper only says the
-  coefficients come from [23]. Check it against Table 6 once real distances exist.
+- $\rho$ is `scenario.response_time_coeff`, applied as a multiplier (**team decision**). The paper only says the
+  coefficients come from [23] and gives no formula.
 
 ## 5. Implementation decisions
 
@@ -127,7 +129,7 @@ $$EV(\widetilde{TIME}_{ijm}) = \rho \cdot 60\, d_{ijm} \cdot \tfrac14\left(\tfra
 | D3 | Modes with `total_time_limit_min` get $\sum_{i,j,k} EV(\widetilde{TIME}_{ijm}) X_{ijmk} \le L_m$ | §5.2 states the 300 min drone limit in the text, not as an equation |
 | D4 | Only create $X$, $Q$ where $a_{ijm} b_{im} = 1$ | equivalent to (2), and makes the model smaller |
 | D5 | Symmetry breaking: trip $k$ of mode $m$ is used only if trip $k-1$ is | faster solving; does not change the optimal objective |
-| D6 | Drone launch point: AIR trips start from depots with haversine distances | **open**, see `api.md`. The paper uses a separate point `D` |
+| D6 | For AIR modes, Eqs. (5)–(7) use the launch points $L$ in place of $I$. Arcs between a launch point and zones use haversine distance (`HaversineProvider`). (4), (9) and (28) stay on depots, so drone kits still count against depot capacity as (28) is written | §5.2 launches drones from a separate point `D` "as close as possible to the affected zones". Users create and move launch points; to launch from a depot, place one at the depot's coordinates |
 
 Values from the paper for $\lvert K\rvert$:
 
@@ -142,6 +144,7 @@ mode, and the solver is not called.
 
 - Every $j \in J$ has some mode $m$ with $b_{jm} = 1$ and an arc path from a depot to $j$ and back.
 - Every chosen mode carries at least one kit: $\lfloor Vcapacity_m / w_\alpha \rfloor \ge 1$.
+- A chosen AIR mode needs at least one launch point with coordinates.
 - Depot capacity (28) holds: $v_\alpha \sum_j demand_j \le \min_i Scapacity_i$.
 - For each mode, zones that only that mode can serve need $\sum_j \lceil demand_j / U_m \rceil \le \lvert K\rvert$
   trips, where $U_m = \lfloor Vcapacity_m / w_\alpha \rfloor$. Otherwise suggest a larger `maxTrips`.
@@ -173,14 +176,15 @@ there; Table 6 solves Scenarios 1–3 in under 11 s.
 
 ## 9. Writing results
 
-For every trip $(m,k)$ that leaves a depot $i$, follow $X > 0.5$ from $i$ until the trip returns to $i$.
+For every trip $(m,k)$ that leaves an origin $i$ (depot or launch point), follow $X > 0.5$ from $i$ until the trip
+returns to $i$.
 
 - **`trip`:**
-  - `depot_id` = $i$, `mode_id` = $m$, `trip_no` numbered 1.. per (run, depot, mode)
+  - `origin_id` = $i$, `mode_id` = $m$, `trip_no` numbered 1.. per (run, origin, mode)
   - `load_units` = $\sum_j delivered_{jmk}$
   - `duration_min` = $\sum EV(\widetilde{TIME})$ over the trip's arcs
-- **`trip_stop`:** one row per zone in visit order, with `seq` starting at 1 and `delivered_units` ≥ 1. The depot is
-  `trip.depot_id`, not a stop.
+- **`trip_stop`:** one row per zone in visit order, with `seq` starting at 1 and `delivered_units` ≥ 1. The origin is
+  `trip.origin_id`, not a stop.
 - **`objective_min`:** $\sum$ `duration_min`. Also return the time per mode, since Table 9 and §5.2 report it.
 
 ## 10. Tests

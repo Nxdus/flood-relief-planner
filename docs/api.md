@@ -19,7 +19,7 @@ Schema: `V2__domain.sql`. Model: `docs/class-diagram.md`. Change this file in th
 
 ```ts
 type Fuzzy = { low: number; mid: number; high: number };
-type NodeKind = "DEPOT" | "COMMUNITY";
+type NodeKind = "DEPOT" | "COMMUNITY" | "LAUNCH_POINT"; // LAUNCH_POINT = drone take-off point (paper §5.2 "D")
 type ModeCode = string;                 // user-defined, ^[A-Z][A-Z0-9_]*$ (e.g. "TRUCK", "BOAT", "DRONE")
 type ModeKind = "ROAD" | "WATER" | "AIR"; // ROAD respects one-way, WATER ignores it, AIR = straight line
 type RunStatus = "QUEUED" | "RUNNING" | "OPTIMAL" | "FEASIBLE" | "INFEASIBLE" | "FAILED";
@@ -45,8 +45,8 @@ type Scenario = {
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/api/nodes?kind=DEPOT\|COMMUNITY` | `kind` optional |
-| POST | `/api/nodes` | body = `Node` without `id`; `capacityM3` required iff `kind=DEPOT`; `409` if `nodeNo` exists |
+| GET | `/api/nodes?kind=DEPOT\|COMMUNITY\|LAUNCH_POINT` | `kind` optional |
+| POST | `/api/nodes` | body = `Node` without `id`; `capacityM3` required iff `kind=DEPOT`; `409` if `nodeNo` exists. A `LAUNCH_POINT` needs coordinates before it can be used in a run |
 | PUT | `/api/nodes/{id}` | full replace |
 | PATCH | `/api/nodes/{id}/location` | body `{ latitude, longitude }`; used when a node is dragged or click-placed on the map. Existing OSM links of this node become stale → frontend offers "Recompute distances" |
 | DELETE | `/api/nodes/{id}` | `409` if referenced by links, scenarios or trips |
@@ -130,8 +130,9 @@ type RunSummary = {
 };
 type Stop = { seq: number; nodeId: number; nodeNo: number; name: string; deliveredUnits: number };
 type Trip = {
-  id: number; tripNo: number; depotId: number; depotNodeNo: number; mode: ModeCode;
-  loadUnits: number; durationMin: number; stops: Stop[];   // route = depot, stops…, depot
+  id: number; tripNo: number; originId: number; originNodeNo: number; mode: ModeCode;
+  loadUnits: number; durationMin: number; stops: Stop[];   // route = origin, stops…, origin
+  // origin = a depot for ROAD/WATER modes, a launch point for AIR modes
 };
 type RunDetail = RunSummary & { trips: Trip[] };
 ```
@@ -142,10 +143,12 @@ type RunDetail = RunSummary & { trips: Trip[] };
 | GET | `/api/runs?scenarioId=` | list `RunSummary`, newest first |
 | GET | `/api/runs/{id}` | `RunDetail`; poll every 2 s while `status` is `QUEUED` or `RUNNING` |
 | DELETE | `/api/runs/{id}` | removes run and its trips; cancels if running |
-| GET | `/api/runs/{id}/geojson` | GeoJSON `FeatureCollection` for the map: one `LineString` per trip (joined from `road_link.geometry`, straight segments when null), properties `{ tripId, tripNo, mode, depotNodeNo, loadUnits, durationMin }`; plus one `Point` per visited node with `{ nodeNo, name, deliveredUnits }`. Coordinates are `[lon, lat]` (GeoJSON order) |
+| GET | `/api/runs/{id}/geojson` | GeoJSON `FeatureCollection` for the map: one `LineString` per trip (joined from `road_link.geometry`, straight segments when null), properties `{ tripId, tripNo, mode, originNodeNo, loadUnits, durationMin }`; plus one `Point` per visited node with `{ nodeNo, name, deliveredUnits }`. Coordinates are `[lon, lat]` (GeoJSON order) |
 
 Rules:
 - `POST /api/runs` returns `422 MODEL_INFEASIBLE` immediately if some community has no accessible mode/path, with `message` naming it.
+- An AIR mode in `modes` needs at least one `LAUNCH_POINT` with coordinates, otherwise `422 MODEL_INFEASIBLE`. Every
+  launch point may be used; move or delete launch points to change that.
 - `status` after finish: `OPTIMAL` (proved), `FEASIBLE` (time limit hit, `bestBoundMin` set), `INFEASIBLE`, or `FAILED`.
 - Only one run executes at a time in v1; extra `POST` calls stay `QUEUED` until the solver is free.
 - A finished run keeps its result even if scenario data is edited later (results are not recomputed).
@@ -175,8 +178,9 @@ in the empty state of the nodes/scenarios pages.
 4. Road-network table and CSV import (mark flooded bridges per scenario here).
 5. Run form → run detail: trips table + route map from `GET /api/runs/{id}/geojson`, one colour per mode.
 
-## Open questions
+## Decisions
 
-- Drone launch point: modelled as a `DEPOT`-like node or a separate field on the run? (paper §5.2 uses a point `D`)
+- Drone launch points are `LAUNCH_POINT` nodes managed by the user (create, place on the map, delete). AIR trips start
+  and end at one; to launch from a depot, place a launch point at the depot's coordinates.
+- No authentication or login.
 - Results of a run reference modes/scenario by id; deleting them is blocked (`409`) while runs exist. Delete runs first.
-- Auth: none in v1 (course project). Confirm.

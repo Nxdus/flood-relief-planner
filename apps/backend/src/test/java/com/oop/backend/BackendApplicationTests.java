@@ -79,8 +79,9 @@ class BackendApplicationTests {
         assertEquals("UP", request("GET", "/actuator/health", null, 200).get("status").asString());
         assertEquals(0, api("GET", "/nodes", null, 200).size());
         var loaded = api("POST", "/sample-data/chiang-mai-2024", "{}", 200);
-        assertEquals(12, loaded.get("nodes").asInt());
+        assertEquals(13, loaded.get("nodes").asInt());
         assertEquals(35, loaded.get("scenarioCommunities").asInt());
+        assertEquals(0, loaded.get("roadLinks").asInt());
         api("POST", "/sample-data/chiang-mai-2024", "{}", 409);
         var scenarios = api("GET", "/scenarios", null, 200);
         int[] expected = {151, 1012, 1361};
@@ -138,6 +139,7 @@ class BackendApplicationTests {
                 """.formatted(byNumber.get(0), byNumber.get(2), truck.get("id").asLong(), copyId);
         api("POST", "/road-links", closure, 201);
         api("POST", "/runs", request.formatted(copyId, "MILP"), 422);
+        api("DELETE", "/nodes/" + byNumber.get(27), null, 204);
         var airRequest = """
                 {"scenarioId":%d,"alpha":0.5,"solver":"MILP","maxTrips":3,"modes":["DRONE"]}
                 """.formatted(copyId);
@@ -170,19 +172,26 @@ class BackendApplicationTests {
 
     @Test
     void recalculatesFloodExtentWhenCommunityDepthsChange() throws Exception {
-        api("POST", "/sample-data/api-demo", "{}", 200);
-        long demoId = api("GET", "/scenarios", null, 200).get(0).get("id").asLong();
-        long customId = api("POST", "/scenarios/" + demoId + "/copy",
-                "{\"name\":\"Custom water level test\"}", 201).get("id").asLong();
-        String path = "/scenarios/" + customId;
+        long scenarioId = api("POST", "/scenarios", """
+                {"name":"Water level test","sortOrder":1,"responseTimeCoeff":1,
+                 "evacuationProportion":{"low":0.05,"mid":0.1,"high":0.15}}
+                """, 201).get("id").asLong();
+        String path = "/scenarios/" + scenarioId;
+        double[][] districts = {{18.795, 98.989, 0.25}, {18.797, 98.991, 0.55}, {18.805, 99.003, 1.10}};
+        var depths = new java.util.ArrayList<java.util.Map<String, Object>>();
+        for (int index = 0; index < districts.length; index++) {
+            var district = districts[index];
+            long nodeId = api("POST", "/nodes", """
+                    {"nodeNo":%d,"kind":"COMMUNITY","name":"District %d","latitude":%s,"longitude":%s}
+                    """.formatted(index + 1, index + 1, district[0], district[1]), 201).get("id").asLong();
+            depths.add(java.util.Map.of("nodeId", nodeId, "households", 5, "waterLevelM", district[2]));
+        }
+        api("PUT", path + "/communities", json.writeValueAsString(depths), 200);
         var before = api("GET", path + "/flood-extent", null, 200);
         assertEquals("ESTIMATED", before.get("status").asString());
-        var raisedDepths = api("GET", path + "/communities", null, 200).valueStream()
-                .map(district -> java.util.Map.of(
-                        "nodeId", district.get("nodeId").asLong(),
-                        "households", district.get("households").asInt(),
-                        "waterLevelM", district.get("waterLevelM").asDouble() + 0.5))
-                .toList();
+        var raisedDepths = depths.stream().map(district -> java.util.Map.of(
+                "nodeId", district.get("nodeId"), "households", 5,
+                "waterLevelM", (double) district.get("waterLevelM") + 0.5)).toList();
         api("PUT", path + "/communities", json.writeValueAsString(raisedDepths), 200);
         var after = api("GET", path + "/flood-extent", null, 200);
         assertEquals(before.get("waterSurfaceM").asDouble() + 0.5, after.get("waterSurfaceM").asDouble(), 1e-9);
@@ -191,39 +200,29 @@ class BackendApplicationTests {
 
     private void verifyDemoDataset() throws Exception {
         var datasets = api("GET", "/sample-data", null, 200);
-        assertTrue(datasets.valueStream().anyMatch(dataset -> dataset.get("id").asString().equals("api-demo")));
-        api("POST", "/sample-data/api-demo", "{}", 409);
-        var counts = api("POST", "/sample-data/api-demo", "{\"replace\":true}", 200);
-        assertEquals(5, counts.get("nodes").asInt());
-        assertEquals(9, api("GET", "/road-links", null, 200).size());
+        assertEquals(1, datasets.size());
+        assertEquals("chiang-mai-2024", datasets.get(0).get("id").asString());
+        api("POST", "/sample-data/api-demo", "{}", 404);
+        api("POST", "/sample-data/chiang-mai-2024", "{}", 409);
+        var counts = api("POST", "/sample-data/chiang-mai-2024", "{\"replace\":true}", 200);
+        assertEquals(13, counts.get("nodes").asInt());
+        assertEquals(0, counts.get("roadLinks").asInt(), "No OSM extract is readable yet");
+        var launch = api("GET", "/nodes?kind=LAUNCH_POINT", null, 200);
+        assertEquals(1, launch.size());
+        assertEquals(27, launch.get(0).get("nodeNo").asInt());
 
-        var scenarios = api("GET", "/scenarios", null, 200);
-        long mixed = scenarios.get(0).get("id").asLong();
-        long blocked = scenarios.get(1).get("id").asLong();
-        String request = "{\"scenarioId\":%d,\"alpha\":0.5,\"solver\":\"%s\",\"maxTrips\":12}";
-        var greedy = solve(request.formatted(mixed, "GREEDY"), "FEASIBLE");
-        var optimal = solve(request.formatted(mixed, "MILP"), "OPTIMAL");
-        for (var run : java.util.List.of(greedy, optimal)) {
-            var trips = run.get("trips");
-            assertEquals(4, trips.size());
-            assertEquals(23, trips.valueStream().mapToInt(trip -> trip.get("loadUnits").asInt()).sum());
-            assertEquals(3, trips.valueStream().filter(trip -> trip.get("mode").asString().equals("BOAT")).count());
-            var features = api("GET", "/runs/" + run.get("id").asLong() + "/geojson", null, 200).get("features");
-            assertEquals(4, features.valueStream().filter(feature -> feature.get("geometry").get("type")
-                    .asString().equals("LineString")).count());
+        var csv = new StringBuilder("fromNodeNo,toNodeNo,mode,scenarioName,distanceKm,accessible\n");
+        for (String pair : new String[]{"0,2", "2,0", "0,3", "3,0", "2,3", "3,2"}) {
+            csv.append(pair).append(",TRUCK,,2,true\n");
         }
-        assertTrue(api("POST", "/runs", request.formatted(blocked, "MILP"), 422).get("message").asString()
-                .contains("Canal district"));
-        api("POST", "/runs", request.formatted(blocked, "GREEDY"), 422);
-        var droneRequest = """
-                {"scenarioId":%d,"alpha":0.5,"solver":"MILP","maxTrips":12,"modes":["DRONE"]}
-                """.formatted(blocked);
-        var drone = solve(droneRequest, "OPTIMAL");
-        assertEquals(11, drone.get("totalTrips").asInt());
-        assertTrue(drone.get("trips").valueStream().allMatch(trip -> trip.get("mode").asString().equals("DRONE")));
-        assertEquals(11, solve(droneRequest.replace("MILP", "GREEDY"), "FEASIBLE").get("totalTrips").asInt());
-        System.out.println("SCENARIO_RESULT Demo mixed flood | 23 kits | GREEDY FEASIBLE 4 | MILP OPTIMAL 4");
-        System.out.println("SCENARIO_RESULT Demo blocked crossing | 11 kits | default modes HTTP 422 | drone 11 trips with both solvers");
+        assertEquals(6, upload("/road-links/import", csv.toString()).get("created").asInt());
+        long scenarioOne = api("GET", "/scenarios", null, 200).get(0).get("id").asLong();
+        var optimal = solve("{\"scenarioId\":%d,\"alpha\":0.5,\"solver\":\"MILP\",\"maxTrips\":4}"
+                .formatted(scenarioOne), "OPTIMAL");
+        assertEquals(151, optimal.get("trips").valueStream().mapToInt(trip -> trip.get("loadUnits").asInt()).sum());
+        var features = api("GET", "/runs/" + optimal.get("id").asLong() + "/geojson", null, 200).get("features");
+        assertEquals(1, features.valueStream().filter(feature -> feature.get("geometry").get("type")
+                .asString().equals("LineString")).count());
     }
 
     @Test
@@ -381,13 +380,11 @@ class BackendApplicationTests {
         }
         var computed = api("POST", "/road-links/compute", "{\"modes\":[\"BOAT\"]}", 200);
         assertEquals(2, computed.get("created").asInt());
-        assertEquals(3, computed.get("missingCoordinates").size());
+        assertEquals(11, computed.get("missingCoordinates").size());
         assertEquals(0, computed.get("unreachable").size());
         var links = api("GET", "/road-links?modeId=" + boat, null, 200);
         assertEquals(2, links.valueStream().filter(link -> link.get("source").asString().equals("OSM")
                 && link.get("accessible").asBoolean() && !link.get("geometry").asString().isBlank()).count());
-        assertEquals(1, links.valueStream().filter(link -> !link.get("scenarioId").isNull()
-                && !link.get("accessible").asBoolean()).count());
         var depot = api("GET", "/nodes?kind=DEPOT", null, 200).get(0).get("id").asLong();
         api("PATCH", "/nodes/" + depot + "/location", "{\"latitude\":18.8,\"longitude\":98.981}", 200);
         assertEquals(2, api("GET", "/road-links?modeId=" + boat, null, 200).valueStream()
@@ -416,6 +413,41 @@ class BackendApplicationTests {
         assertEquals(2, api("GET", "/scenarios/" + scenarioId + "/nodes", null, 200).size());
         assertEquals(existingNodes, api("GET", "/scenarios/" + existingScenario + "/nodes", null, 200).size());
         assertEquals("OPTIMAL", awaitRun(queued, "OPTIMAL").get("status").asString());
+
+        api("GET", "/runs/planner/" + existingScenario, null, 404);
+        var saved = api("GET", "/runs/planner/" + scenarioId, null, 200);
+        assertEquals("Planner test", saved.get("name").asString());
+        assertEquals(2, saved.get("points").size());
+        assertEquals(2, saved.get("points").get(1).get("households").asInt());
+
+        String edited = """
+                {"name":"Planner edited","alpha":0.5,"evacuationPercent":10,"points":[
+                    {"kind":"DEPOT","name":"Planner depot","latitude":18.8,"longitude":98.98,"capacityM3":100},
+                    {"kind":"COMMUNITY","name":"District A","latitude":18.8,"longitude":98.99,
+                     "households":2,"waterLevelM":0.3},
+                    {"kind":"COMMUNITY","name":"District B","latitude":%s,
+                     "households":3,"waterLevelM":0.2}
+                ]}
+                """;
+        api("PUT", "/runs/planner/" + scenarioId, edited.formatted("18.801,\"longitude\":98.985"), 422);
+        assertEquals("Planner test", api("GET", "/runs/planner/" + scenarioId, null, 200).get("name").asString());
+        api("GET", "/runs/" + queued.get("id").asLong(), null, 200);
+        var rerun = api("PUT", "/runs/planner/" + scenarioId, edited.formatted("18.8,\"longitude\":98.99"), 202);
+        assertEquals(scenarioId, rerun.get("scenarioId").asLong());
+        api("GET", "/runs/" + queued.get("id").asLong(), null, 404);
+        awaitRun(rerun, "OPTIMAL");
+        var updated = api("GET", "/runs/planner/" + scenarioId, null, 200);
+        assertEquals("Planner edited", updated.get("name").asString());
+        assertEquals(10.0, updated.get("evacuationPercent").asDouble(), 1e-9);
+        assertEquals(3, api("GET", "/scenarios/" + scenarioId + "/nodes", null, 200).size());
+        assertEquals(existingNodes + 3, api("GET", "/nodes", null, 200).size());
+
+        api("DELETE", "/scenarios/" + scenarioId, null, 409);
+        api("DELETE", "/runs/planner/" + existingScenario, null, 404);
+        api("DELETE", "/runs/planner/" + scenarioId, null, 204);
+        api("GET", "/runs/" + rerun.get("id").asLong(), null, 404);
+        assertEquals(scenarioCount, api("GET", "/scenarios", null, 200).size());
+        assertEquals(existingNodes, api("GET", "/nodes", null, 200).size());
     }
 
     private JsonNode solve(String body, String expectedStatus) throws Exception {

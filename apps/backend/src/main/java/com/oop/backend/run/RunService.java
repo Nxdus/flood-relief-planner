@@ -29,8 +29,11 @@ public class RunService {
     private final MilpRoutingSolver milp;
     private final GreedyRoutingSolver greedy;
     private final ApplicationEventPublisher events;
-    private final ExecutorService queue = Executors.newSingleThreadExecutor(
-            Thread.ofPlatform().name("flood-routing").factory());
+    // Several workers, so a long MILP (e.g. Scenario 4–5 up to its time limit) does not hold up short runs.
+    // Each SCIP solve is single-threaded; half the cores, capped at 4, keeps the web server responsive.
+    private static final int WORKERS = Math.clamp(Runtime.getRuntime().availableProcessors() / 2, 1, 4);
+    private final ExecutorService queue = Executors.newFixedThreadPool(WORKERS,
+            Thread.ofPlatform().name("flood-routing-", 1).factory());
     private final Map<Long, RoutingSolver.Cancellation> cancellations = new ConcurrentHashMap<>();
 
     public RunService(DomainStore domain, RunStore runs, CrispModelBuilder builder, MilpRoutingSolver milp,

@@ -1,44 +1,45 @@
-# Test the API with mock data
+# Try the API with the paper demo
 
-With the Docker Compose database and Spring Boot running, open a separate PowerShell window. The demo contains fictional data for three communities, one depot, and one drone launch point. It supplies its own distances and coordinates.
+The only sample dataset is the Chiang Mai case study from the paper (`chiang-mai-2024`): two depots, ten communities,
+the drone launch point D (Figure 7), the truck/boat/drone modes, the relief kit, and Scenarios 1–5. Coordinates are
+approximate (georeferenced from Figures 4 and 7). Set `OSM_PBF_PATH` before you load the data, so the backend computes
+TRUCK and BOAT links along OSM roads and waterways and the route lines follow the streets.
+
+With the Docker Compose database and Spring Boot running, open a separate PowerShell window:
 
 ```powershell
 $api = 'http://localhost:8080/api'
-Invoke-RestMethod 'http://localhost:8080/actuator/health'
 Invoke-RestMethod "$api/sample-data"
-Invoke-RestMethod "$api/sample-data/api-demo" -Method Post -ContentType 'application/json' -Body '{}'
+Invoke-RestMethod "$api/sample-data/chiang-mai-2024" -Method Post -ContentType 'application/json' -Body '{}'
 ```
 
-The last request loads the demo into an empty database. A `409 CONFLICT` means planning data is already present. Use a separate test database if you want to keep your current data. The `replace` option in the [API contract](api.md#sample-data) clears existing planning data and runs before loading the demo.
+The response counts what was loaded. `roadLinks` is 312 with an OSM extract (13 located nodes × 12 × 2 modes) and 0
+without one. A `409 CONFLICT` means planning data is already present; `{"replace":true}` deletes all planning data
+and runs first ([API contract](api.md#sample-data)). Without OSM, add links by CSV or call `POST /api/road-links/compute`
+later.
 
-## Solve the mixed flood scenario
+## Solve a scenario
 
 ```powershell
-$scenarios = Invoke-RestMethod "$api/scenarios"
-$mixed = $scenarios | Where-Object name -eq 'Demo mixed flood'
-Invoke-RestMethod "$api/scenarios/$($mixed.id)/communities"
-Invoke-RestMethod "$api/scenarios/$($mixed.id)/demand?alpha=0.5"
+$scenario = Invoke-RestMethod "$api/scenarios" | Where-Object name -eq 'Scenario 2'
+Invoke-RestMethod "$api/scenarios/$($scenario.id)/demand?alpha=0.5"
 
-$request = @{ scenarioId = $mixed.id; alpha = 0.5; solver = 'MILP'; maxTrips = 12 }
+$request = @{ scenarioId = $scenario.id; alpha = 0.5; solver = 'MILP'; timeLimitS = 60 }
 $run = Invoke-RestMethod "$api/runs" -Method Post -ContentType 'application/json' -Body ($request | ConvertTo-Json)
-$deadline = (Get-Date).AddSeconds(30)
 do {
-    $result = Invoke-RestMethod "$api/runs/$($run.id)"
-    if ($result.status -notin 'QUEUED', 'RUNNING') { break }
     Start-Sleep -Milliseconds 500
-} while ((Get-Date) -lt $deadline)
+    $result = Invoke-RestMethod "$api/runs/$($run.id)"
+} while ($result.status -in 'QUEUED', 'RUNNING')
 $result | ConvertTo-Json -Depth 8
 Invoke-RestMethod "$api/runs/$($run.id)/geojson" | ConvertTo-Json -Depth 12
 ```
 
-At α = 0.5, expect **23 kits across four trips**, with one truck trip and three boat trips. The exact solver returns `OPTIMAL`. Change `$request.solver` to `GREEDY` and submit again to get a `FEASIBLE` plan. GeoJSON includes four route lines.
+Kit totals at α = 0.5 match Table 6: 151, 1,012 and 1,361 kits for Scenarios 1–3, all by truck. Scenario 4 uses
+boats for communities above 0.6 m, but it covers only 9 of the paper's 12 communities. Travel times differ from the
+paper because distances come from OSM and the coordinates are approximate.
 
-## Check the blocked crossing
+## Boat-drone test (§5.2)
 
-```powershell
-$blocked = $scenarios | Where-Object name -eq 'Demo blocked crossing'
-$request.scenarioId = $blocked.id
-Invoke-RestMethod "$api/runs" -Method Post -ContentType 'application/json' -Body ($request | ConvertTo-Json)
-```
-
-Expect HTTP `422 MODEL_INFEASIBLE` naming Canal district. Add `$request.modes = @('DRONE')` and submit again to test the drone launch point on the same scenario. Expect 11 drone trips, one kit per trip.
+Add `$request.modes = @('BOAT', 'DRONE')` (or `TRUCK`, `BOAT`, `DRONE`) to let drones fly from launch point D. The drone
+carries one kit per trip, and its trips share a 300-minute limit. With a 60-second time limit the solver may return a
+`FEASIBLE` plan that still uses only trucks and boats; give it more time to look for the drone split in Table 7.

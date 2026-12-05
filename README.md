@@ -53,13 +53,11 @@ npm run dev
 
 ## Try the backend
 
-Use the [API demo walkthrough](docs/api-demo.md) to test with mock data. It includes coordinates and links so both solvers can run immediately.
+The demo data is the paper's Chiang Mai case study. The [API demo walkthrough](docs/api-demo.md) shows the full flow.
 
-### Try the Chiang Mai case study
-
-1. Load the Chiang Mai case study with `POST /api/sample-data/chiang-mai-2024` and an empty JSON object.
+1. Load the Chiang Mai case study with `POST /api/sample-data/chiang-mai-2024` and an empty JSON object, or press "Load demo data" in the frontend.
 2. Check the seeded demand with `GET /api/scenarios/{id}/demand?alpha=0.5`. Scenarios 1–3 total 151, 1012 and 1361 kits.
-3. The seed includes approximate node coordinates. Add directed road links by CSV or API, or configure a local OSM extract and call `POST /api/road-links/compute`.
+3. The seed includes approximate node coordinates and drone launch point D. With `OSM_PBF_PATH` set, loading computes road and water links from OSM so routes follow the streets. Without it, add directed links by CSV or API, or call `POST /api/road-links/compute` once an extract is configured.
 4. Submit a `GREEDY` or `MILP` run with `POST /api/runs`. Poll `/api/runs/{id}` and fetch `/api/runs/{id}/geojson` for the map.
 
 See the [API contract](docs/api.md), [solver specification](docs/solver-spec.md) and [paper reference](docs/references.md). The seed includes complete community data for scenarios 1–3 and partial data for scenarios 4–5. Reproducing the paper's travel times also requires the original routes and distances. OSM-derived paths use road data provided by [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).

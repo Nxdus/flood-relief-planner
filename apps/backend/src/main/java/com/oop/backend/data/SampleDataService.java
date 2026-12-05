@@ -1,6 +1,7 @@
 package com.oop.backend.data;
 
 import com.oop.backend.api.ApiError;
+import com.oop.backend.map.RoadNetworkService;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
@@ -12,21 +13,23 @@ import java.util.List;
 @Service
 public class SampleDataService {
     public record Dataset(String id, String name, String description) {}
-    public record Counts(long nodes, long modes, long scenarios, long scenarioCommunities) {}
+    public record Counts(long nodes, long modes, long scenarios, long scenarioCommunities, long roadLinks) {}
     public record RunsDeleted(List<Long> ids) {}
 
     private static final Dataset CHIANG_MAI = new Dataset("chiang-mai-2024",
             "Chiang Mai 2024 (EASR 2026 case study)",
-            "Depots, transport modes, relief kit and five scenarios. Community data is complete for scenarios 1–3 and partial for scenarios 4–5.");
-    private static final List<Dataset> DATASETS = List.of(CHIANG_MAI, new Dataset("api-demo", "API testing demo",
-            "Synthetic routing data with coordinates, precomputed links, split deliveries and a blocked crossing."));
+            "Depots, transport modes, relief kit, drone launch point and five scenarios from the paper. Community data is "
+                    + "complete for scenarios 1–3 and partial for scenarios 4–5. Road and water links are computed from OSM when a map is configured.");
+    private static final List<Dataset> DATASETS = List.of(CHIANG_MAI);
 
     private final DomainStore store;
     private final ApplicationEventPublisher events;
+    private final RoadNetworkService roads;
 
-    public SampleDataService(DomainStore store, ApplicationEventPublisher events) {
+    public SampleDataService(DomainStore store, ApplicationEventPublisher events, RoadNetworkService roads) {
         this.store = store;
         this.events = events;
+        this.roads = roads;
     }
 
     public List<Dataset> list() { return DATASETS; }
@@ -55,7 +58,10 @@ public class SampleDataService {
             ScriptUtils.executeSqlScript(connection, new ClassPathResource("sample-data/" + dataset.id() + ".sql"));
             return null;
         });
+        // Routes follow OSM roads and waterways only when an extract is configured; otherwise links stay empty.
+        if (roads.mapAvailable()) roads.compute(new RoadNetworkService.ComputeRequest(null, false));
         return new Counts(store.count("select count(*) from node"), store.count("select count(*) from transport_mode"),
-                store.count("select count(*) from scenario"), store.count("select count(*) from scenario_community"));
+                store.count("select count(*) from scenario"), store.count("select count(*) from scenario_community"),
+                store.count("select count(*) from road_link"));
     }
 }

@@ -12,7 +12,7 @@ Download the PDF to `docs/14-812-25.pdf` for local reading. It is git-ignored, s
 
 | Paper | Where |
 | --- | --- |
-| Table 4 depots, Table 5 modes / kit / scenarios, Tables 2–3 (all rows with both households and water level) | sample dataset `apps/backend/src/main/resources/sample-data/chiang-mai-2024.sql` (optional, loaded via API) |
+| Table 4 depots, Table 5 modes / kit / scenarios, Tables 2–3 (all rows with both households and water level), drone launch point D (Figure 7) | sample dataset `apps/backend/src/main/resources/sample-data/chiang-mai-2024.sql` (optional, loaded via API) |
 | Table 6 results (α = 0.5) | acceptance checks in `class-diagram.md` |
 
 ## Data the user provides
@@ -22,8 +22,8 @@ needed only to re-run Scenarios 4–5 and compare the results with the paper.
 
 | Data | How it gets into the system |
 | --- | --- |
-| Community and launch point locations (lat/lon) | Seeded nodes have approximate coordinates from Figure 4 aligned to OSM landmarks. Place new nodes or adjust the coordinates with `PATCH /api/nodes/{id}/location`. Figures 7–8 show the drone point `D` |
-| Road distances and one-way rules | Computed from OSM by `POST /api/road-links/compute` once nodes have coordinates |
+| Community and launch point locations (lat/lon) | Seeded nodes have approximate coordinates from Figure 4 (point D from Figure 7) aligned to OSM landmarks. Place new nodes or adjust the coordinates with `PATCH /api/nodes/{id}/location`. Figures 7–8 show the drone point `D` |
+| Road distances and one-way rules | Computed from OSM when the sample data loads (if `OSM_PBF_PATH` is set) or by `POST /api/road-links/compute` once nodes have coordinates |
 | Flooded bridges per scenario | Added by hand as scenario-specific road links with `accessible = false`. OSM does not know flood extent |
 | Households for Scenario 4 nodes 11–13 and Scenario 5 nodes 11–25 | Entered on the scenario page or imported as CSV. Figure 3 gives water levels for those nodes. Household counts require the authors' dataset or population records matched to each scenario's flood extent |
 | Trip set \|K\| | Run input `maxTrips` (default 50). The paper gives only Scenario 4 (18, §5.4) |

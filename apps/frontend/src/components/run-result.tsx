@@ -1,22 +1,14 @@
 "use client";
 
-import { ArrowLeftIcon, MapIcon } from "lucide-react";
+import { MapIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { MapWorkspace } from "@/components/map-workspace";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import {
   plannerErrorMessage,
   plannerRequest,
@@ -25,20 +17,18 @@ import {
   type RunGeoJson,
   type Scenario,
 } from "@/lib/planner-api";
+import { isPending, statusBadges } from "@/lib/run-status";
+import {
+  modeColor,
+  modeName,
+  nodeLabel,
+  nodeNames,
+  tripDestinations,
+  tripLabels,
+} from "@/lib/trip-summary";
+import { cn } from "@/lib/utils";
 
 const minutes = new Intl.NumberFormat("en", { maximumFractionDigits: 2 });
-const routeColors = [
-  "#185abc",
-  "#08765d",
-  "#9c3a10",
-  "#752cb4",
-  "#9e2859",
-  "#6b5100",
-];
-
-function isPending(status: RunDetail["status"]) {
-  return status === "QUEUED" || status === "RUNNING";
-}
 
 export function RunResult({ id }: { id: string }) {
   const [run, setRun] = useState<RunDetail>();
@@ -50,6 +40,7 @@ export function RunResult({ id }: { id: string }) {
   const [mapError, setMapError] = useState("");
   const [mapAttempt, setMapAttempt] = useState(0);
   const [selected, setSelected] = useState<number>();
+  const [hovered, setHovered] = useState<number>();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -71,10 +62,14 @@ export function RunResult({ id }: { id: string }) {
             .then((scenarios) => {
               if (!signal.aborted)
                 setScenarioName(
-                  scenarios.find(({ id }) => id === result.scenarioId)?.name,
+                  scenarios.find(({ id }) => id === result.scenarioId)?.name ??
+                    `Scenario #${result.scenarioId}`,
                 );
             })
-            .catch(() => {});
+            .catch(() => {
+              if (!signal.aborted)
+                setScenarioName(`Scenario #${result.scenarioId}`);
+            });
         }
         if (isPending(result.status)) timer = setTimeout(poll, 2000);
       } catch (error) {
@@ -120,49 +115,60 @@ export function RunResult({ id }: { id: string }) {
     return () => controller.abort();
   }, [finishedId, mapAttempt]);
 
-  const modeColors = new Map(
-    [...new Set(run?.trips.map(({ mode }) => mode))]
-      .sort()
-      .map((mode, index) => [mode, routeColors[index % routeColors.length]]),
+  const modeColors = useMemo(
+    () =>
+      new Map(
+        [...new Set(run?.trips.map(({ mode }) => mode))]
+          .sort()
+          .map((mode, index) => [mode, modeColor(mode, index)]),
+      ),
+    [run?.trips],
   );
+  const names = useMemo(() => nodeNames(geometry, nodes), [geometry, nodes]);
+
+  const badge = status && statusBadges[status];
+  const failed = status === "INFEASIBLE" || status === "FAILED";
 
   return (
     <MapWorkspace
-      title="Run result"
+      title={scenarioName ?? "Run result"}
+      description={run ? `Run #${id} · α ${run.alpha}` : `Run #${id}`}
+      peekSummary={
+        succeeded && run
+          ? `${run.trips.reduce((sum, trip) => sum + trip.loadUnits, 0)} kits · ${run.trips.length} ${run.trips.length === 1 ? "trip" : "trips"}${run.objectiveMin === null ? "" : ` · ${minutes.format(run.objectiveMin)} min`}`
+          : undefined
+      }
+      status={
+        badge && (
+          <Badge role="status" variant={badge.variant}>
+            {isPending(status) && <Spinner data-icon="inline-start" />}
+            {badge.label}
+          </Badge>
+        )
+      }
+      back={{ label: "Back to run settings", href: "/" }}
+      footer={
+        (failed || error) && (
+          <Link href="/" className={buttonVariants({ className: "w-full" })}>
+            Back to run settings
+          </Link>
+        )
+      }
       scenarioId={run?.scenarioId}
       geometry={geometry}
       nodes={nodes}
       modeColors={modeColors}
+      trips={run?.trips}
       selected={selected}
+      hovered={hovered}
+      onHoverRoute={setHovered}
+      onSelectRoute={(trip) =>
+        setSelected((current) => (current === trip ? undefined : trip))
+      }
     >
-      <CardContent className="flex flex-col gap-4 pb-4">
-        <Link
-          href="/"
-          className={buttonVariants({
-            variant: "outline",
-            size: "sm",
-            className: "self-start",
-          })}
-        >
-          <ArrowLeftIcon data-icon="inline-start" /> Back to planner
-        </Link>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-2">
-            <h2 className="font-semibold tracking-tight">Run #{id}</h2>
-            {run && (
-              <p className="text-sm text-muted-foreground">
-                {scenarioName || `Scenario #${run.scenarioId}`} · α {run.alpha}
-              </p>
-            )}
-          </div>
-          {status && (
-            <Badge role="status" variant={succeeded ? "default" : "secondary"}>
-              {status}
-            </Badge>
-          )}
-        </div>
+      <CardContent className="flex flex-col gap-4">
         {error ? (
-          <div className="flex max-w-xl flex-col gap-3">
+          <div className="flex flex-col gap-3">
             <Alert variant="destructive">
               <AlertTitle>Could not load run</AlertTitle>
               <AlertDescription>{error}</AlertDescription>
@@ -179,13 +185,25 @@ export function RunResult({ id }: { id: string }) {
             </Button>
           </div>
         ) : !run || isPending(run.status) ? (
-          <div className="flex items-center gap-3" role="status">
-            <Spinner />
-            {status === "QUEUED"
-              ? "Waiting for the solver…"
-              : status === "RUNNING"
-                ? "Calculating delivery routes…"
-                : "Loading run…"}
+          <div
+            role="status"
+            className="flex flex-col items-center gap-3 py-6 text-center"
+          >
+            <Spinner className="size-6" />
+            <div className="flex flex-col gap-1">
+              <p className="font-medium">
+                {status === "QUEUED"
+                  ? "Waiting for the solver…"
+                  : status === "RUNNING"
+                    ? "Calculating delivery routes…"
+                    : "Loading run…"}
+              </p>
+              {run && (
+                <p className="text-xs text-muted-foreground">
+                  This page updates automatically.
+                </p>
+              )}
+            </div>
           </div>
         ) : succeeded ? (
           <>
@@ -224,8 +242,11 @@ export function RunResult({ id }: { id: string }) {
               run={run}
               geometry={geometry}
               modeColors={modeColors}
+              names={names}
               selected={selected}
+              hovered={hovered}
               onSelect={setSelected}
+              onHover={setHovered}
             />
           </>
         ) : (
@@ -234,7 +255,8 @@ export function RunResult({ id }: { id: string }) {
               {status === "INFEASIBLE" ? "No feasible plan" : "Solver failed"}
             </AlertTitle>
             <AlertDescription>
-              {run.message || "Return to the planner to try another run."}
+              {run.message ||
+                "Try another scenario or feasibility level in run settings."}
             </AlertDescription>
           </Alert>
         )}
@@ -247,15 +269,27 @@ function CompletedRun({
   run,
   geometry,
   modeColors,
+  names,
   selected,
+  hovered,
   onSelect,
+  onHover,
 }: {
   run: RunDetail;
   geometry?: RunGeoJson;
   modeColors: ReadonlyMap<string, string>;
+  names: ReadonlyMap<number, string>;
   selected?: number;
+  hovered?: number;
   onSelect: (trip?: number) => void;
+  onHover: (trip?: number) => void;
 }) {
+  const labels = useMemo(() => tripLabels(run.trips), [run.trips]);
+  const origins = new Set(run.trips.map(({ originNodeNo }) => originNodeNo));
+  const groups = [...modeColors.keys()].map((mode) => ({
+    mode,
+    trips: run.trips.filter((trip) => trip.mode === mode),
+  }));
   const mappedTrips = new Set(
     geometry?.features.flatMap(({ properties }) =>
       "tripId" in properties ? [properties.tripId] : [],
@@ -277,9 +311,9 @@ function CompletedRun({
 
   return (
     <>
-      <dl className="grid grid-cols-3 gap-2 rounded-lg bg-muted px-3 py-2">
+      <dl className="grid grid-cols-3 divide-x rounded-lg border">
         {metrics.map(([label, value]) => (
-          <div key={label} className="flex flex-col gap-1">
+          <div key={label} className="flex flex-col gap-1 px-3 py-2">
             <dt className="text-xs text-muted-foreground">{label}</dt>
             <dd className="text-lg font-semibold tracking-tight tabular-nums">
               {value}
@@ -287,26 +321,11 @@ function CompletedRun({
           </div>
         ))}
       </dl>
-      {geometry?.features.length ? (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <ul
-            aria-label="Transport mode legend"
-            className="flex flex-wrap gap-x-4 gap-y-2"
-          >
-            {[...modeColors].map(([mode, color]) => (
-              <li
-                key={mode}
-                className="inline-flex items-center gap-1.5 text-xs font-medium"
-              >
-                <span
-                  aria-hidden="true"
-                  className="h-1 w-4 rounded-full"
-                  style={{ backgroundColor: color }}
-                />
-                {mode}
-              </li>
-            ))}
-          </ul>
+      <section aria-labelledby="trips-heading" className="flex flex-col gap-3">
+        <div className="flex min-h-7 items-center justify-between gap-2">
+          <h2 id="trips-heading" className="text-sm font-medium">
+            Trips
+          </h2>
           {selected !== undefined && (
             <Button
               variant="ghost"
@@ -317,64 +336,135 @@ function CompletedRun({
             </Button>
           )}
         </div>
-      ) : null}
-      <section aria-label="Trips">
-        <h3 className="mb-1 font-medium">Trips</h3>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Trip</TableHead>
-              <TableHead>Mode</TableHead>
-              <TableHead>Origin</TableHead>
-              <TableHead className="text-right">Kits</TableHead>
-              <TableHead className="text-right">Time (min)</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {run.trips.map((trip) => {
-              const mapped = mappedTrips.has(trip.id);
-              const active = selected === trip.id;
-              const select = () => onSelect(active ? undefined : trip.id);
-              return (
-                <TableRow
-                  key={trip.id}
-                  data-state={active ? "selected" : undefined}
-                  className={mapped ? "cursor-pointer" : undefined}
-                  onClick={mapped ? select : undefined}
-                >
-                  <TableCell>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={!mapped}
-                      aria-label={`Highlight ${trip.mode.toLowerCase()} trip ${trip.tripNo}`}
-                      aria-pressed={active}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        select();
-                      }}
-                    >
-                      #{trip.tripNo}
-                    </Button>
-                  </TableCell>
-                  <TableCell>{trip.mode}</TableCell>
-                  <TableCell>#{trip.originNodeNo}</TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {trip.loadUnits}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {minutes.format(trip.durationMin)}
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-            {!run.trips.length && (
-              <TableRow>
-                <TableCell colSpan={5}>No trips were needed.</TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
+        {mappedTrips.size > 0 && (
+          <p className="-mt-1 text-xs text-muted-foreground">
+            {origins.size === 1 &&
+              `All trips start from ${nodeLabel([...origins][0], names)}. `}
+            Arrows show travel direction. Select a trip to zoom to it and
+            number its stops.
+          </p>
+        )}
+        {run.trips.length ? (
+          groups.map(({ mode, trips }) => (
+            <div key={mode} className="flex flex-col gap-1.5">
+              <div className="flex items-center gap-2 text-xs">
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-5 shrink-0 rounded-full"
+                  style={{ backgroundColor: modeColors.get(mode) }}
+                />
+                <h3 className="font-medium">{modeName(mode)}</h3>
+                <span className="text-muted-foreground tabular-nums">
+                  {trips.length} {trips.length === 1 ? "trip" : "trips"} ·{" "}
+                  {trips.reduce((sum, trip) => sum + trip.loadUnits, 0)} kits ·{" "}
+                  {minutes.format(
+                    trips.reduce((sum, trip) => sum + trip.durationMin, 0),
+                  )}{" "}
+                  min
+                </span>
+              </div>
+              <ul className="divide-y rounded-lg border">
+                {trips.map((trip) => {
+                  const mapped = mappedTrips.has(trip.id);
+                  const active = selected === trip.id;
+                  return (
+                    <li key={trip.id}>
+                      <button
+                        type="button"
+                        disabled={!mapped}
+                        aria-pressed={active}
+                        onClick={() => onSelect(active ? undefined : trip.id)}
+                        onPointerEnter={() => mapped && onHover(trip.id)}
+                        onPointerLeave={() => onHover(undefined)}
+                        onFocus={() => mapped && onHover(trip.id)}
+                        onBlur={() => onHover(undefined)}
+                        className={cn(
+                          "flex w-full items-center gap-3 px-3 py-2 text-left outline-none first:rounded-t-lg last:rounded-b-lg hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-default disabled:hover:bg-transparent",
+                          (active || hovered === trip.id) && "bg-muted",
+                        )}
+                      >
+                        <span
+                          className="grid h-6 min-w-9 shrink-0 place-items-center rounded-md px-1.5 text-xs font-semibold text-white"
+                          style={{ backgroundColor: modeColors.get(trip.mode) }}
+                        >
+                          <span className="sr-only">Trip </span>
+                          {labels.get(trip.id)}
+                        </span>
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="truncate text-sm font-medium">
+                            {tripDestinations(trip, names)}
+                          </span>
+                          <span className="truncate text-xs text-muted-foreground">
+                            {trip.stops.length}{" "}
+                            {trip.stops.length === 1 ? "stop" : "stops"}
+                            {origins.size > 1 &&
+                              ` · from ${nodeLabel(trip.originNodeNo, names)}`}
+                            {!mapped && " · not on map"}
+                          </span>
+                        </span>
+                        <span className="flex shrink-0 flex-col items-end text-xs tabular-nums">
+                          <span className="font-medium">
+                            {trip.loadUnits}{" "}
+                            {trip.loadUnits === 1 ? "kit" : "kits"}
+                          </span>
+                          <span className="text-muted-foreground">
+                            {minutes.format(trip.durationMin)} min
+                          </span>
+                        </span>
+                      </button>
+                      {active && (
+                        <ol
+                          aria-label={`Stops of trip ${labels.get(trip.id)}`}
+                          className="flex flex-col gap-1.5 bg-muted/50 px-3 py-2 pl-7 text-xs"
+                        >
+                          <li className="flex items-center gap-2">
+                            <span className="w-12 shrink-0 text-muted-foreground">
+                              Start
+                            </span>
+                            {nodeLabel(trip.originNodeNo, names)}
+                          </li>
+                          {trip.stops.map((stop) => (
+                            <li key={stop.seq} className="flex items-center gap-2">
+                              <span
+                                aria-hidden="true"
+                                className="grid size-5 w-12 shrink-0 place-items-center"
+                              >
+                                <span
+                                  className="grid size-5 place-items-center rounded-full text-[11px] font-semibold text-white"
+                                  style={{ backgroundColor: modeColors.get(trip.mode) }}
+                                >
+                                  {stop.seq}
+                                </span>
+                              </span>
+                              <span className="min-w-0 flex-1 truncate">
+                                <span className="sr-only">Stop {stop.seq}: </span>
+                                {stop.name || nodeLabel(stop.nodeNo, names)}
+                              </span>
+                              <span className="shrink-0 tabular-nums text-muted-foreground">
+                                {stop.deliveredUnits}{" "}
+                                {stop.deliveredUnits === 1 ? "kit" : "kits"}
+                              </span>
+                            </li>
+                          ))}
+                          <li className="flex items-center gap-2">
+                            <span className="w-12 shrink-0 text-muted-foreground">
+                              Return
+                            </span>
+                            {nodeLabel(trip.originNodeNo, names)}
+                          </li>
+                        </ol>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))
+        ) : (
+          <p className="rounded-lg border px-3 py-4 text-center text-sm text-muted-foreground">
+            No trips were needed.
+          </p>
+        )}
       </section>
     </>
   );

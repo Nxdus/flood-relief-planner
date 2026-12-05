@@ -31,10 +31,19 @@ export type FloodExtent = FeatureCollection<MultiPolygon, { minDepthM: number; m
   supportRadiusM: number;
 };
 
+export type TripStop = {
+  seq: number;
+  nodeId: number;
+  nodeNo: number;
+  name: string;
+  deliveredUnits: number;
+};
+
 export type Trip = {
   id: number;
   tripNo: number;
   originNodeNo: number;
+  stops: TripStop[];
   mode: string;
   loadUnits: number;
   durationMin: number;
@@ -48,6 +57,38 @@ export type RunDetail = {
   message: string | null;
   objectiveMin: number | null;
   trips: Trip[];
+};
+
+/** One row of GET /runs: a run without its trips. */
+export type RunSummary = {
+  id: number;
+  scenarioId: number;
+  solver: "GREEDY" | "MILP";
+  alpha: number;
+  status: RunStatus;
+  message: string | null;
+  objectiveMin: number | null;
+  bestBoundMin: number | null;
+  runtimeS: number | null;
+  createdAt: string;
+  totalTrips: number | null;
+};
+
+export type PlannerPoint = {
+  kind: MapNode["kind"];
+  name: string;
+  latitude: number;
+  longitude: number;
+  capacityM3: number | null;
+  households: number | null;
+  waterLevelM: number | null;
+};
+
+export type PlannerDraft = {
+  scenarioId: number;
+  name: string;
+  evacuationPercent: number;
+  points: PlannerPoint[];
 };
 
 export class PlannerApiError extends Error {
@@ -71,6 +112,7 @@ export async function plannerRequest<T>(path: string, options?: RequestInit): Pr
     throw new PlannerApiError(error?.message || `Request failed (${response.status}).`, response.status);
   }
 
+  if (response.status === 204) return undefined as T;
   return response.json();
 }
 

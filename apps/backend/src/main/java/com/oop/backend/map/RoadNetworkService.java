@@ -29,6 +29,16 @@ public class RoadNetworkService {
         this.providers = providers.stream().collect(Collectors.toUnmodifiableMap(DistanceProvider::kind, p -> p));
     }
 
+    /** True when the configured OSM extract can be loaded. Never throws, so callers can skip routing. */
+    public boolean mapAvailable() {
+        try {
+            network.prepare();
+            return true;
+        } catch (ApiError error) {
+            return false;
+        }
+    }
+
     @Transactional
     public ComputeResult compute(ComputeRequest request) {
         return compute(request, null);

@@ -3,6 +3,7 @@ package com.oop.backend.solver;
 import com.google.ortools.Loader;
 import com.google.ortools.linearsolver.MPConstraint;
 import com.google.ortools.linearsolver.MPSolver;
+import com.google.ortools.linearsolver.MPSolverParameters;
 import com.google.ortools.linearsolver.MPVariable;
 import com.oop.backend.domain.Model.ModeKind;
 import com.oop.backend.domain.Model.Node;
@@ -16,6 +17,10 @@ import java.util.*;
 @Component
 public class MilpRoutingSolver implements RoutingSolver {
     private static final double INF = Double.POSITIVE_INFINITY;
+    /** SCIP stops once the incumbent is within 2% of the best bound. */
+    static final double RELATIVE_GAP = 0.02;
+    /** A smaller remaining gap counts as proved optimal. */
+    private static final double OPTIMAL_GAP = 1e-6;
     private final GreedyRoutingSolver greedy;
 
     public MilpRoutingSolver(GreedyRoutingSolver greedy) { this.greedy = greedy; }
@@ -33,15 +38,19 @@ public class MilpRoutingSolver implements RoutingSolver {
             model.hint(greedy.solve(problem, timeLimitS, cancellation));
             solver.setTimeLimit(timeLimitS * 1000L);
             cancellation.register(solver::interruptSolve);
-            var status = solver.solve();
+            var parameters = new MPSolverParameters();
+            parameters.setDoubleParam(MPSolverParameters.DoubleParam.RELATIVE_MIP_GAP, RELATIVE_GAP);
+            var status = solver.solve(parameters);
             cancellation.check();
             return switch (status) {
                 case OPTIMAL, FEASIBLE -> {
                     var routes = model.routes();
-                    boolean optimal = status == MPSolver.ResultStatus.OPTIMAL;
-                    double bound = optimal ? routes.stream().mapToDouble(Route::duration).sum()
-                            : Math.max(0, solver.objective().bestBound());
-                    yield new Result(optimal ? RunStatus.OPTIMAL : RunStatus.FEASIBLE, routes, bound, null);
+                    // OR-Tools also reports OPTIMAL when SCIP stops at the gap limit, so check the gap itself.
+                    double objective = solver.objective().value();
+                    double bound = Math.min(objective, Math.max(0, solver.objective().bestBound()));
+                    boolean optimal = objective - bound <= OPTIMAL_GAP * Math.max(1, Math.abs(objective));
+                    yield new Result(optimal ? RunStatus.OPTIMAL : RunStatus.FEASIBLE, routes,
+                            optimal ? objective : bound, null);
                 }
                 case INFEASIBLE -> Result.failure(RunStatus.INFEASIBLE, "SCIP proved the routing model infeasible");
                 case NOT_SOLVED -> Result.failure(RunStatus.FAILED, "SCIP ended without an incumbent solution");

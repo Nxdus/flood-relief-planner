@@ -3,13 +3,16 @@
 -- POST /api/sample-data/chiang-mai-2024, inside one transaction, into an empty domain
 -- (the endpoint clears or refuses first). Everything here can be edited or deleted afterwards.
 --
--- Included: depots (Table 4), modes / kit / scenarios (Table 5), and every community row
--- with both households and water level printed in Tables 2-3.
+-- This is the only sample dataset and the frontend's "Load demo data" dataset.
+-- Included: depots (Table 4), modes / kit / scenarios (Table 5), the drone launch point D of the
+-- boat-drone test (§5.2, Figure 7), and every community row with both households and water level
+-- printed in Tables 2-3.
 -- Check: ceil(households x (1 - evac_mid)) sums to 151 / 1012 / 1361 kits = Table 6 totals.
 -- Missing household counts: Scenario 4 nodes 11-13 and Scenario 5 nodes 11-25.
--- Coordinates are approximate, georeferenced from Figure 4 against OpenStreetMap
--- landmarks (© OpenStreetMap contributors, https://www.openstreetmap.org/copyright).
--- Road links must be computed from an OSM extract or supplied separately.
+-- Coordinates are approximate, georeferenced from Figure 4 (point D from Figure 7) against
+-- OpenStreetMap landmarks (© OpenStreetMap contributors, https://www.openstreetmap.org/copyright).
+-- No links are seeded: when OSM_PBF_PATH is configured, loading computes TRUCK and BOAT links
+-- along OSM roads and waterways, so route lines follow the streets. Otherwise compute or import them later.
 
 INSERT INTO node (node_no, kind, name, capacity_m3, latitude, longitude) VALUES
     ( 0, 'DEPOT', 'Chiang Mai Municipal Stadium',            1000, 18.800825, 98.990489),
@@ -23,7 +26,8 @@ INSERT INTO node (node_no, kind, name, capacity_m3, latitude, longitude) VALUES
     ( 8, 'COMMUNITY', 'Community 8',  NULL, 18.780097, 99.011620),
     ( 9, 'COMMUNITY', 'Community 9',  NULL, 18.773046, 99.011550),
     (10, 'COMMUNITY', 'Community 10', NULL, 18.770897, 99.004404),
-    (26, 'COMMUNITY', 'Community 26', NULL, 18.766627, 99.024371);
+    (26, 'COMMUNITY', 'Community 26', NULL, 18.766627, 99.024371),
+    (27, 'LAUNCH_POINT', 'Drone launch point D', NULL, 18.769770, 98.998710);
 
 INSERT INTO transport_mode
     (code, name, kind, capacity_kg, speed_kmh_low, speed_kmh_mid, speed_kmh_high,

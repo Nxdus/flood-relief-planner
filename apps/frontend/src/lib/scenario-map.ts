@@ -1,4 +1,25 @@
 import type { LatLngTuple } from "leaflet";
+import { HouseIcon, LocateFixedIcon, WarehouseIcon } from "lucide-react";
+import type { MapNode } from "@/lib/planner-api";
+import { unreportedWaterLevel } from "@/lib/water-level";
+
+export const pointStyles = {
+  DEPOT: {
+    Icon: WarehouseIcon,
+    label: "Depot",
+    color: "bg-primary text-primary-foreground",
+  },
+  COMMUNITY: {
+    Icon: HouseIcon,
+    label: "District",
+    color: unreportedWaterLevel.color,
+  },
+  LAUNCH_POINT: {
+    Icon: LocateFixedIcon,
+    label: "Launch point",
+    color: "bg-violet-700 text-white",
+  },
+} satisfies Record<MapNode["kind"], unknown>;
 
 export type ClosedLink = {
   id: number;

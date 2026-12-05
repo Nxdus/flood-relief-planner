@@ -125,6 +125,16 @@ and `points` (up to 50). Each point includes `kind`, `name`, `latitude` and
 and `waterLevelM`. At least one depot and one district are required. A located
 launch point enables the configured AIR modes for Planner scenarios.
 
+A scenario created this way can be edited or deleted from the Planner:
+
+- `GET /api/runs/planner/{scenarioId}` returns `{ scenarioId, name, evacuationPercent, points }`
+  in the same point shape. Scenarios without Planner points (sample and legacy data) return `404`.
+- `PUT /api/runs/planner/{scenarioId}` takes the same body as `POST`, replaces the scenario's
+  points, links and communities, deletes its earlier runs, and submits a new MILP run (`202`).
+  A failed request leaves the scenario unchanged.
+- `DELETE /api/runs/planner/{scenarioId}` deletes the scenario with its points and runs (`204`),
+  cancelling any queued or running solve. `DELETE /api/scenarios/{id}` still returns `409` while runs exist.
+
 The backend computes scenario-specific road and water links using the configured
 OpenStreetMap extract. It uses the existing transport modes and relief kit, with
 Chiang Mai sample parameters for an empty catalog. On success it returns the
@@ -169,8 +179,8 @@ Rules:
 - `POST /api/runs` returns `422 MODEL_INFEASIBLE` immediately if some community has no accessible mode/path, with `message` naming it.
 - An AIR mode in `modes` needs at least one `LAUNCH_POINT` with coordinates, otherwise `422 MODEL_INFEASIBLE`. Every
   launch point may be used; move or delete launch points to change that.
-- `status` after finish: `OPTIMAL` (proved), `FEASIBLE` (MILP incumbent with a bound or a complete greedy plan), `INFEASIBLE`, or `FAILED`.
-- Only one run executes at a time in v1; extra `POST` calls stay `QUEUED` until the solver is free.
+- `status` after finish: `OPTIMAL` (proved), `FEASIBLE` (MILP incumbent with a bound, stopped at the 2% gap or the time limit, or a complete greedy plan), `INFEASIBLE`, or `FAILED`.
+- Up to half the CPU cores (1–4) run at once, so a long MILP does not block short ones; extra `POST` calls stay `QUEUED` until a worker is free.
 - A finished run keeps its result even if scenario data is edited later (results are not recomputed).
 
 ## Sample data
@@ -179,8 +189,8 @@ Fresh databases are empty (Flyway creates tables only). The paper's case study i
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/api/sample-data` | Lists the `chiang-mai-2024` case study and the synthetic `api-demo` dataset with `id`, `name`, and `description` |
-| POST | `/api/sample-data/{id}` | body `{ replace?: boolean }`. If any domain data exists: `409` unless `replace=true`, which first deletes all nodes, modes, kit, scenarios, links and runs. Runs in one transaction. Returns `{ nodes, modes, scenarios, scenarioCommunities }` counts |
+| GET | `/api/sample-data` | Lists the only dataset, the `chiang-mai-2024` case study, with `id`, `name`, and `description` |
+| POST | `/api/sample-data/{id}` | body `{ replace?: boolean }`. If any domain data exists: `409` unless `replace=true`, which first deletes all nodes, modes, kit, scenarios, links and runs. When an OSM extract is configured, it then computes TRUCK and BOAT links from OSM (as `POST /api/road-links/compute`). Runs in one transaction. Returns `{ nodes, modes, scenarios, scenarioCommunities, roadLinks }` counts |
 
 The scripts live in `apps/backend/src/main/resources/sample-data/`. See the [API demo walkthrough](api-demo.md) for a runnable example. Frontend: show "Load sample data"
 in the empty state of the nodes/scenarios pages.

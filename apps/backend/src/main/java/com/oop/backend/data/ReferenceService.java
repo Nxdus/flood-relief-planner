@@ -1,7 +1,9 @@
 package com.oop.backend.data;
 
 import com.oop.backend.api.ApiError;
+import com.oop.backend.data.SampleDataService.RunsDeleted;
 import com.oop.backend.domain.Model.*;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,8 +17,12 @@ import static com.oop.backend.api.Checks.*;
 @Transactional
 public class ReferenceService {
     private final DomainStore store;
+    private final ApplicationEventPublisher events;
 
-    public ReferenceService(DomainStore store) { this.store = store; }
+    public ReferenceService(DomainStore store, ApplicationEventPublisher events) {
+        this.store = store;
+        this.events = events;
+    }
 
     public Node saveNode(Long id, Node input) {
         store.lockWrites();
@@ -191,6 +197,13 @@ public class ReferenceService {
                 """, Long.class, id, id);
         store.delete("Scenario", "delete from scenario where id=?", id);
         for (long nodeId : privateNodes) deleteNode(nodeId);
+    }
+
+    /** Removes a scenario's runs; queued or running solves are cancelled after commit. */
+    public void deleteRuns(long scenarioId) {
+        var runIds = store.jdbc().queryForList("delete from solver_run where scenario_id=? returning id",
+                Long.class, scenarioId);
+        if (!runIds.isEmpty()) events.publishEvent(new RunsDeleted(runIds));
     }
 
     @Transactional(readOnly = true)

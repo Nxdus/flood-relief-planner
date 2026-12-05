@@ -157,8 +157,11 @@ These run before a run is queued. On failure the API returns `422 MODEL_INFEASIB
 
 | `ResultStatus` | `solver_run.status` | Stored |
 | --- | --- | --- |
-| `OPTIMAL` | `OPTIMAL` | objective; bound = objective |
-| `FEASIBLE` | `FEASIBLE` | objective, `best_bound_min = objective().bestBound()` |
+| `OPTIMAL`, gap ≤ 1e-6 | `OPTIMAL` | objective; bound = objective |
+| `OPTIMAL` at the 2% gap limit, or `FEASIBLE` | `FEASIBLE` | objective, `best_bound_min = objective().bestBound()` |
+
+SCIP runs with `RELATIVE_MIP_GAP = 0.02`: it stops once the incumbent is within 2% of the best bound. OR-Tools reports
+that stop as `OPTIMAL`, so the backend maps the result to `OPTIMAL` only when the remaining gap is ≤ 1e-6.
 | `INFEASIBLE` | `INFEASIBLE` | message |
 | `NOT_SOLVED` (time limit, no incumbent), `UNBOUNDED`, `ABNORMAL`, `MODEL_INVALID` | `FAILED` | message |
 

@@ -34,6 +34,19 @@ class RunController {
         return planner.createAndRun(request);
     }
 
+    @GetMapping("/planner/{scenarioId}")
+    PlannerRunService.Draft plannerDraft(@PathVariable long scenarioId) { return planner.draft(scenarioId); }
+
+    @PutMapping("/planner/{scenarioId}")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    Summary updateFromPlanner(@PathVariable long scenarioId, @RequestBody PlannerRunService.Request request) {
+        return planner.updateAndRun(scenarioId, request);
+    }
+
+    @DeleteMapping("/planner/{scenarioId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void deletePlannerScenario(@PathVariable long scenarioId) { planner.delete(scenarioId); }
+
     @GetMapping
     List<Summary> list(@RequestParam(required = false) Long scenarioId) { return runs.list(scenarioId); }
 
